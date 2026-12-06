@@ -1,0 +1,45 @@
+# syntax=docker/dockerfile:1
+#
+# Builder — compila o binário Linux do ARTEX. NÃO é a imagem de runtime
+# (runtime = Dockerfile + COPY dist/${TARGETARCH}/artex).
+#
+# Gate obrigatório antes do binário:
+#   go mod download → go mod verify
+# Se verify falhar, o build aborta e não há dist/.
+#
+# Saída (stage export): /out/<arch>/artex  →  no host: dist/<arch>/artex
+# (layout esperado pelo Dockerfile de runtime).
+#
+# Referência para o USUÁRIO (Agent NÃO executa):
+#   docker build -f Dockerfile.build --target export \
+#     --build-arg TARGETARCH=amd64 \
+#     -o type=local,dest=./dist .
+#
+# Digests das bases: pin futuro (P3/docs). Tags flutuantes nesta versão do arquivo.
+
+ARG TARGETARCH=amd64
+
+FROM node:22-bookworm AS builder
+COPY --from=golang:1.26-bookworm /usr/local/go /usr/local/go
+ENV PATH=/usr/local/go/bin:$PATH \
+    GOTOOLCHAIN=local \
+    CGO_ENABLED=0
+
+RUN apt-get update && apt-get install -y --no-install-recommends rsync \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src
+COPY . .
+
+ARG TARGETARCH=amd64
+RUN set -eux; \
+    chmod +x ./build.sh; \
+    go mod download; \
+    go mod verify; \
+    ./build.sh --target "linux/${TARGETARCH}"; \
+    mkdir -p "/out/${TARGETARCH}"; \
+    cp "dist/artex-linux-${TARGETARCH}/artex" "/out/${TARGETARCH}/artex"; \
+    test -x "/out/${TARGETARCH}/artex"
+
+FROM scratch AS export
+COPY --from=builder /out /out
