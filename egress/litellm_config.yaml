@@ -1,0 +1,17 @@
+# Egress — LiteLLM Proxy (docker-compose.ingress-egress.yml)
+# Único container com rota para a internet (net-wan).
+# Chaves via env no container (nunca commitar secrets).
+#
+# ARTEX: format openai, model "deepseek",
+# base URL http://egress:4000, API key = LITELLM_MASTER_KEY.
+
+model_list:
+  - model_name: deepseek
+    litellm_params:
+      model: deepseek/deepseek-chat
+      api_key: os.environ/DEEPSEEK_API_KEY
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  # Sem database_url neste perfil mínimo.
+  # store_prompts_in_spend_logs: false  # não habilitar sem retenção — grava prompts

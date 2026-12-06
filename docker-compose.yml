@@ -1,21 +1,55 @@
+# Runtime ARTEX (com egress): LLM/recon precisam de internet.
+# Portas só em 127.0.0.1 — evita exposição na LAN/WAN.
+# Lab sem egress: ver docker-compose.lab-isolated.yml
+# Ingress (Caddy) + Egress (LiteLLM) segregados: ver docker-compose.ingress-egress.yml
+# (legado llm-gw.yml faz include do perfil segregado)
+#
+# Antes do primeiro up (quando autorizado):
+#   cp .env.example .env   # senha Postgres forte
+#   mkdir -p data && chown -R 10001:10001 data skills
+#   # setup admin cedo: http://127.0.0.1:8787 → /setup
+# Gaps ainda abertos: egress allowlist, bloqueio metadata cloud, prova empírica das checklists.
 services:
   postgres:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-artex}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请在 .env 设置 POSTGRES_PASSWORD}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
       POSTGRES_DB: ${POSTGRES_DB:-artex}
     volumes:
       - pgdata:/var/lib/postgresql/data
+    networks:
+      - artex-net
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-artex} -d ${POSTGRES_DB:-artex}"]
       interval: 5s
       timeout: 3s
       retries: 10
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+      - /run/postgresql:rw,noexec,nosuid,size=32m
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    init: true
 
   artex:
-    image: autumn27/artex:${ARTEX_TAG:-latest}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: artex:local
+    # Processo principal não-root (uid/gid 10001). No host: chown -R 10001:10001 data skills
+    # quando for fazer o primeiro up (não executado nesta rodada).
+    user: "10001:10001"
     depends_on:
       postgres:
         condition: service_healthy
@@ -28,16 +62,32 @@ services:
       ARTEX_LLM_BASE_URL: ${ARTEX_LLM_BASE_URL:-}
       ARTEX_LLM_PROXY: ${ARTEX_LLM_PROXY:-}
     ports:
-      - "8787:8787"
+      # Risco mitigado: bind só em localhost (antes 8787 estava em 0.0.0.0).
+      - "127.0.0.1:8787:8787"
       - "127.0.0.1:8788:8788"
     volumes:
-      # 把数据目录（含 jwt.key、SQLite 等）绑定到项目根目录的 data/，
-      # 方便在宿主机直接查看/备份，容器重建也不丢。
+      # data/ (jwt.key, SQLite, etc.) no host — persiste entre rebuilds.
       - ./data:/app/data
-      # 把项目根目录的 skills 挂进容器（覆盖镜像内置的 /app/skills）；
-      # 改 skill 无需重建镜像，容器读的就是宿主机这份。
-      - ./skills:/app/skills
+      # skills do host sobrescrevem as da imagem; :ro — app não grava em skills.
+      - ./skills:/app/skills:ro
+    networks:
+      - artex-net
     restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m
+      - /dev/shm:rw,nosuid,size=256m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    init: true
+    pids_limit: 512
+
+networks:
+  artex-net:
+    driver: bridge
+    # Com egress (default). Lab sem internet: docker-compose.lab-isolated.yml
 
 volumes:
   pgdata:

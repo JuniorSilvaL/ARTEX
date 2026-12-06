@@ -1,0 +1,6 @@
+# LEGADO (passo 17) — use o perfil segregado:
+#   docker compose -f docker-compose.ingress-egress.yml up -d
+#
+# Este arquivo só redireciona para evitar dois stacks duplicados.
+include:
+  - path: docker-compose.ingress-egress.yml

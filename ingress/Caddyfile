@@ -1,0 +1,13 @@
+# Ingress — Caddy (docker-compose.ingress-egress.yml)
+# Publish no host: 127.0.0.1:28787 -> :80 deste container -> artex:8787
+# Sem TLS (localhost). ARTEX não publica portas no host neste perfil.
+
+:80 {
+	reverse_proxy artex:8787
+}
+
+# Proxy do mitm/proxy ARTEX (:8788) — opcional; descomente e mapeie
+# 127.0.0.1:28788:8080 no compose se precisar:
+# :8080 {
+# 	reverse_proxy artex:8788
+# }

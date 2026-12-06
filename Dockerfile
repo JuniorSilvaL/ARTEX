@@ -1,45 +1,103 @@
 # syntax=docker/dockerfile:1
 #
-# 运行镜像（不在镜像里编译）：只装常用工具，放入**预编译好的 Linux 单二进制**。
-# 二进制由 CI 的 binaries job 交叉编译（纯 Go、无 QEMU），按目标架构放在
-# 构建上下文的 dist/<TARGETARCH>/artex。这样多架构构建时 arm64 只需模拟 apt 层，
-# 不再模拟 Next/Go 编译，速度快得多。
+# Imagem de runtime (não compila dentro da imagem): só instala ferramentas
+# comuns e coloca um **binário Linux único pré-compilado**.
+# O binário é gerado pelo job de CI "binaries" via cross-compile (Go puro,
+# sem QEMU) e fica no contexto de build em dist/<TARGETARCH>/artex.
+# Assim, em build multi-arch, o arm64 só precisa emular a camada apt —
+# não emula a compilação Next/Go, o que fica bem mais rápido.
 #
-# 本地手动构建镜像时，先自行准备二进制：
+# Para build manual local, prepare o binário antes:
 #   cd web && npm run build:static && cd ..
 #   cp -r web/out server/webui/dist
 #   CGO_ENABLED=0 GOARCH=amd64 go build -tags embedui -o dist/amd64/artex ./cmd/artex
 #   docker build -t artex:local .
-FROM python:3.12-slim-bookworm
+# Base Python pinada por digest (índice multi-arch). Versão: 3.12.16-slim-bookworm.
+# Digest consultado em 2026-12-05 via: docker buildx imagetools inspect python:3.12-slim-bookworm
+# (só leitura do registry — sem build da nossa imagem).
+FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
 ARG TARGETARCH
-# 常用工具：ripgrep / curl / vim，加一批 recon 常备件（按需增删）。
-# Node 从 NodeSource 装 20.x：bookworm 自带的 apt nodejs 是 18，Playwright 要求 >=20。
+# Ferramentas comuns: ripgrep / curl / vim, mais utilitários de recon (adicione/remova conforme precisar).
+# xz-utils: necessário para extrair o tarball oficial do Node.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      ca-certificates ripgrep curl wget vim git jq unzip \
+      ca-certificates openssl ripgrep curl wget vim git jq unzip xz-utils \
       dnsutils iputils-ping netcat-openbsd inetutils-telnet whois nmap \
-    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
-    && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
-# 预装 Playwright MCP 与 CLI（全局），运行时不再 npx 联网下载。
-# @playwright/mcp：browser MCP 直接 `npx @playwright/mcp`（已全局装好，无需 -y/@latest）。
-# @playwright/cli：提供 playwright-cli，装完顺带 --help 验证可执行。
-# 再装 playwright（提供浏览器管理），装完用 --with-deps 预置 chromium 及其系统依赖，
-# 这样容器内 MCP/CLI 首次启动即可用，不再联网下载浏览器。
-RUN npm install -g @playwright/mcp@latest @playwright/cli@latest playwright@latest \
-    && playwright-cli --help \
-    && playwright install --with-deps chromium \
-    && rm -rf /var/lib/apt/lists/*
+# Node 22.23.5 (Maintenance LTS / security release 2026-11-11).
+# Não usa NodeSource 20.x (EOL) nem o nodejs 18 do apt do bookworm.
+# Digest pinado no Dockerfile (não confiar só no SHASUMS256.txt baixado no build).
+# Fonte: https://nodejs.org/dist/v22.23.5/SHASUMS256.txt
+ARG NODE_VERSION=22.23.5
+ARG NODE_SHA256_AMD64=cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8
+ARG NODE_SHA256_ARM64=2babb9eb5264860d540849f4b064a6fbdebcdc323657d9d382ce23d313fd5e09
+RUN set -eux; \
+    case "${TARGETARCH:-amd64}" in \
+      amd64) NODE_ARCH=x64; want="$NODE_SHA256_AMD64" ;; \
+      arm64) NODE_ARCH=arm64; want="$NODE_SHA256_ARM64" ;; \
+      *) echo "arquitetura não suportada: ${TARGETARCH}" >&2; exit 1 ;; \
+    esac; \
+    base="https://nodejs.org/dist/v${NODE_VERSION}"; \
+    asset="node-v${NODE_VERSION}-linux-${NODE_ARCH}.tar.xz"; \
+    curl -fsSL "$base/$asset" -o "/tmp/$asset"; \
+    got="$(sha256sum "/tmp/$asset" | cut -d' ' -f1)"; \
+    if [ "$want" != "$got" ]; then echo "checksum mismatch for $asset: want $want got $got" >&2; exit 1; fi; \
+    tar -xJf "/tmp/$asset" -C /usr/local --strip-components=1 --no-same-owner; \
+    rm -f "/tmp/$asset"; \
+    node --version; npm --version
+# Pré-instala Playwright MCP e CLI (global), para não baixar via npx em runtime.
+# Versões pinadas (Chromium 159.0.8154.6 / rev 1255) — corrigem CVE-2026-125350;
+# não usar @latest. Integrity SRI (sha512) do registry.npmjs.org em 2026-12-05.
+ARG PLAYWRIGHT_MCP_VERSION=0.0.86
+ARG PLAYWRIGHT_CLI_VERSION=0.1.25
+ARG PLAYWRIGHT_VERSION=1.65.1
+ARG PLAYWRIGHT_MCP_INTEGRITY=sha512-4SL9OSINmik3+EObCYJIxH8BkhcqqGU6CM8XIgztW015iBVR9WR6Q0xF180Ery+xuEVyyK5r6nC2bOg3zjgCoA==
+ARG PLAYWRIGHT_CLI_INTEGRITY=sha512-v1qjq3/ssK2lf9z/+Cu0gHGXm2uDgAQwq5fWPCBM1SxkJqcB0FOyvbbsTrpPn4j4WJey8bLTYT4tEB8o4FbwBw==
+ARG PLAYWRIGHT_INTEGRITY=sha512-vJ1FuoOrNwOKHUIVEvSt3jT1L+wjjDpwhwIstKtfvTh8XIG4FG4bIFuvNdMxi81LGfAhUgUZleVFaOLY4RIUUw==
+RUN set -eux; \
+    verify_npm_tgz() { \
+      url="$1"; dest="$2"; want="$3"; \
+      curl -fsSL "$url" -o "$dest"; \
+      algo="${want%%-*}"; b64="${want#*-}"; \
+      got="$(openssl dgst "-$algo" -binary "$dest" | openssl base64 -A)"; \
+      if [ "$b64" != "$got" ]; then echo "integrity mismatch for $dest: want $want got ${algo}-${got}" >&2; exit 1; fi; \
+    }; \
+    mkdir -p /tmp/pw; \
+    verify_npm_tgz \
+      "https://registry.npmjs.org/@playwright/mcp/-/mcp-${PLAYWRIGHT_MCP_VERSION}.tgz" \
+      /tmp/pw/mcp.tgz "$PLAYWRIGHT_MCP_INTEGRITY"; \
+    verify_npm_tgz \
+      "https://registry.npmjs.org/@playwright/cli/-/cli-${PLAYWRIGHT_CLI_VERSION}.tgz" \
+      /tmp/pw/cli.tgz "$PLAYWRIGHT_CLI_INTEGRITY"; \
+    verify_npm_tgz \
+      "https://registry.npmjs.org/playwright/-/playwright-${PLAYWRIGHT_VERSION}.tgz" \
+      /tmp/pw/playwright.tgz "$PLAYWRIGHT_INTEGRITY"; \
+    npm install -g /tmp/pw/mcp.tgz /tmp/pw/cli.tgz /tmp/pw/playwright.tgz; \
+    rm -rf /tmp/pw; \
+    playwright-cli --help; \
+    playwright install --with-deps chromium; \
+    "$(npm root -g)/@playwright/mcp/node_modules/.bin/playwright-core" install chromium; \
+    rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-# 预编译好的对应架构二进制（dist/amd64/artex 或 dist/arm64/artex）
+# Binário pré-compilado da arquitetura correspondente (dist/amd64/artex ou dist/arm64/artex)
 COPY dist/${TARGETARCH}/artex /app/artex
-# 守护启动脚本：进程退出后按退出码决定是否重新拉起，页面一键更新靠它完成换装。
-# 它同时负责把 SIGTERM 转发给 artex —— docker stop 只把信号发给 PID 1，
-# 不转发的话 artex 收不到、做不了优雅关闭，10 秒后被 SIGKILL 硬杀。
+# Script de supervisão: se o processo sair, decide pelo código de saída se reinicia;
+# a atualização "one-click" da UI depende dele para trocar o binário.
+# Também encaminha SIGTERM ao artex — docker stop só sinaliza o PID 1;
+# sem o forward, o artex não recebe o sinal, não faz shutdown gracioso e é morto com SIGKILL após ~10s.
 COPY start.sh /app/start.sh
 RUN chmod +x /app/artex /app/start.sh
 COPY skills/ /app/skills/
-# data/（SQLite + jwt.key）持久化点
+# Usuário não-root 10001 (compose usa user: "10001:10001"). Entrada em passwd
+# evita falhas de programas que resolvem uid; vale após o próximo build da imagem.
+RUN groupadd --gid 10001 artex \
+    && useradd --uid 10001 --gid 10001 --no-create-home \
+       --home-dir /app/data --shell /usr/sbin/nologin artex \
+    && mkdir -p /app/data \
+    && chown -R 10001:10001 /app
+# data/ (SQLite + jwt.key) — ponto de persistência
 VOLUME ["/app/data"]
 EXPOSE 8787 8788
+# USER efetivo no Compose: 10001:10001 (não fixar USER aqui para o entrypoint
+# continuar alinhado ao override do compose).
 ENTRYPOINT ["/app/start.sh"]
 CMD ["-addr", ":8787", "-proxy", ":8788"]

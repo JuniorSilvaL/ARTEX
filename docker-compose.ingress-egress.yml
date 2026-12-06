@@ -1,0 +1,182 @@
+# Perfil Ingress + Egress segregados — só YAML (sem up nesta rodada).
+#
+#   Usuario -> ingress (Caddy) -> artex  |  artex -> egress (LiteLLM) -> DeepSeek
+#
+# Redes:
+#   net-front  172.28.67.0/24  internal  — ingress + artex
+#   net-app    172.28.66.0/24  internal  — artex + postgres + egress
+#   net-wan    bridge (internet)         — só egress
+#
+# IPs:
+#   ingress 172.28.67.2
+#   egress  172.28.66.2
+#   artex   172.28.66.10 (app) / 172.28.67.10 (front)
+#   postgres 172.28.66.11
+#
+# Host: 127.0.0.1:28787 -> ingress:80 -> artex:8787 (ARTEX sem ports)
+# Secrets: DEEPSEEK_API_KEY só no egress; ARTEX usa LITELLM_MASTER_KEY
+#
+# Quando autorizado:
+#   docker compose -f docker-compose.ingress-egress.yml build
+#   docker compose -f docker-compose.ingress-egress.yml up -d
+# UI: http://127.0.0.1:28787
+name: artex-ingress-egress
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-artex}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      POSTGRES_DB: ${POSTGRES_DB:-artex}
+    volumes:
+      - pgdata-ie:/var/lib/postgresql/data
+    networks:
+      net-app:
+        ipv4_address: 172.28.66.11
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-artex} -d ${POSTGRES_DB:-artex}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+      - /run/postgresql:rw,noexec,nosuid,size=32m
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    init: true
+
+  egress:
+    # LiteLLM — único com net-wan. Digest SHA pendente (§5).
+    image: ghcr.io/berriai/litellm:main-stable
+    environment:
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:?defina DEEPSEEK_API_KEY no .env}
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?defina LITELLM_MASTER_KEY no .env}
+    volumes:
+      - ./egress/litellm_config.yaml:/app/config.yaml:ro
+    command: ["--config", "/app/config.yaml", "--port", "4000", "--host", "0.0.0.0"]
+    networks:
+      net-app:
+        ipv4_address: 172.28.66.2
+      net-wan:
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    init: true
+    pids_limit: 256
+    labels:
+      artex.role: egress
+      artex.isolation: litellm-wan-only
+
+  ingress:
+    # Caddy — única publish no host. Digest SHA pendente (§5).
+    image: caddy:2-alpine
+    ports:
+      - "127.0.0.1:28787:80"
+    volumes:
+      - ./ingress/Caddyfile:/etc/caddy/Caddyfile:ro
+    networks:
+      net-front:
+        ipv4_address: 172.28.67.2
+    depends_on:
+      - artex
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+      - /config:rw,noexec,nosuid,size=16m
+      - /data:rw,noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    init: true
+    pids_limit: 64
+    labels:
+      artex.role: ingress
+      artex.isolation: front-only
+
+  artex:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: artex:local
+    user: "10001:10001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      egress:
+        condition: service_started
+    environment:
+      ARTEX_PG_DSN: postgres://${POSTGRES_USER:-artex}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-artex}?sslmode=disable
+      ANTHROPIC_API_KEY: ""
+      OPENAI_API_KEY: ${LITELLM_MASTER_KEY:?defina LITELLM_MASTER_KEY no .env}
+      ARTEX_LLM_PROVIDER: openai
+      ARTEX_LLM_MODEL: deepseek
+      ARTEX_LLM_BASE_URL: http://egress:4000
+      ARTEX_LLM_PROXY: ""
+    # Sem ports — entrada só via ingress.
+    volumes:
+      - artex-ie-data:/app/data
+    networks:
+      net-app:
+        ipv4_address: 172.28.66.10
+      net-front:
+        ipv4_address: 172.28.67.10
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m
+      - /dev/shm:rw,nosuid,size=256m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    init: true
+    pids_limit: 512
+    labels:
+      artex.role: app
+      artex.isolation: no-external-egress
+
+networks:
+  net-front:
+    internal: true
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.67.0/24
+          gateway: 172.28.67.1
+    labels:
+      artex.isolation: front-internal
+  net-app:
+    internal: true
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.66.0/24
+          gateway: 172.28.66.1
+    labels:
+      artex.isolation: app-internal
+  net-wan:
+    driver: bridge
+    labels:
+      artex.isolation: egress-wan
+
+volumes:
+  pgdata-ie:
+  artex-ie-data:
