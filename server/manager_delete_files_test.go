@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	pgdb "github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/traffic"
+	pgdb "github.com/JuniorSilvaL/ARTEX/db"
+	"github.com/JuniorSilvaL/ARTEX/traffic"
 )
 
 func TestSeedAssociatesTargetAssetWithTask(t *testing.T) {

@@ -12,10 +12,10 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/intercept"
-	actool "github.com/Autumn-27/norma/tool"
+	"github.com/JuniorSilvaL/ARTEX/agent"
+	"github.com/JuniorSilvaL/ARTEX/db"
+	"github.com/JuniorSilvaL/ARTEX/intercept"
+	actool "github.com/JuniorSilvaL/Norma/tool"
 )
 
 func (s *Server) listActiveFindingRetests(w http.ResponseWriter, r *http.Request) {

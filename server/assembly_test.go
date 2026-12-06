@@ -6,9 +6,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	actool "github.com/Autumn-27/norma/tool"
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
+	actool "github.com/JuniorSilvaL/Norma/tool"
+	"github.com/JuniorSilvaL/ARTEX/agent"
+	"github.com/JuniorSilvaL/ARTEX/db"
 )
 
 // hasSkillTool reports whether the packed tool set contains the Skill meta-tool.

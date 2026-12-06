@@ -11,11 +11,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/intercept"
-	"github.com/Autumn-27/norma/harness"
-	"github.com/Autumn-27/norma/llm"
+	"github.com/JuniorSilvaL/ARTEX/agent"
+	"github.com/JuniorSilvaL/ARTEX/db"
+	"github.com/JuniorSilvaL/ARTEX/intercept"
+	"github.com/JuniorSilvaL/Norma/harness"
+	"github.com/JuniorSilvaL/Norma/llm"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 

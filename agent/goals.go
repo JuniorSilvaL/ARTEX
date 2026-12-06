@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/norma/agentcore"
-	"github.com/Autumn-27/norma/llm"
-	acperm "github.com/Autumn-27/norma/permission"
-	actool "github.com/Autumn-27/norma/tool"
-	"github.com/Autumn-27/norma/transcript"
+	"github.com/JuniorSilvaL/ARTEX/db"
+	"github.com/JuniorSilvaL/Norma/agentcore"
+	"github.com/JuniorSilvaL/Norma/llm"
+	acperm "github.com/JuniorSilvaL/Norma/permission"
+	actool "github.com/JuniorSilvaL/Norma/tool"
+	"github.com/JuniorSilvaL/Norma/transcript"
 )
 
 // goalsDefaultTmpl is the built-in EDITABLE body (段 [A]) of the goals-decomposer

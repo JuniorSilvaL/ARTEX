@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/intercept"
-	"github.com/Autumn-27/norma/llm"
+	"github.com/JuniorSilvaL/ARTEX/agent"
+	"github.com/JuniorSilvaL/ARTEX/db"
+	"github.com/JuniorSilvaL/ARTEX/intercept"
+	"github.com/JuniorSilvaL/Norma/llm"
 )
 
 // Opt-in model regression: sends synthetic review inputs only, never executes

@@ -10,14 +10,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/intercept"
-	"github.com/Autumn-27/norma/agentcore"
-	"github.com/Autumn-27/norma/harness"
-	"github.com/Autumn-27/norma/llm"
-	"github.com/Autumn-27/norma/permission"
-	actool "github.com/Autumn-27/norma/tool"
-	"github.com/Autumn-27/norma/transcript"
+	"github.com/JuniorSilvaL/ARTEX/db"
+	"github.com/JuniorSilvaL/ARTEX/intercept"
+	"github.com/JuniorSilvaL/Norma/agentcore"
+	"github.com/JuniorSilvaL/Norma/harness"
+	"github.com/JuniorSilvaL/Norma/llm"
+	"github.com/JuniorSilvaL/Norma/permission"
+	actool "github.com/JuniorSilvaL/Norma/tool"
+	"github.com/JuniorSilvaL/Norma/transcript"
 )
 
 // Worker is an LLM work agent (docs §4.4): it claims ONE intent, completes it

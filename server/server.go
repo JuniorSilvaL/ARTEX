@@ -19,16 +19,16 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/intercept"
-	"github.com/Autumn-27/artex/llmpool"
-	"github.com/Autumn-27/artex/llmrec"
-	"github.com/Autumn-27/artex/report"
-	"github.com/Autumn-27/artex/traffic"
-	"github.com/Autumn-27/norma/llm"
-	actool "github.com/Autumn-27/norma/tool"
-	"github.com/Autumn-27/norma/transcript"
+	"github.com/JuniorSilvaL/ARTEX/agent"
+	"github.com/JuniorSilvaL/ARTEX/db"
+	"github.com/JuniorSilvaL/ARTEX/intercept"
+	"github.com/JuniorSilvaL/ARTEX/llmpool"
+	"github.com/JuniorSilvaL/ARTEX/llmrec"
+	"github.com/JuniorSilvaL/ARTEX/report"
+	"github.com/JuniorSilvaL/ARTEX/traffic"
+	"github.com/JuniorSilvaL/Norma/llm"
+	actool "github.com/JuniorSilvaL/Norma/tool"
+	"github.com/JuniorSilvaL/Norma/transcript"
 )
 
 // BuildVersion is the backend application version, injected from cmd/artex at

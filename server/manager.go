@@ -14,13 +14,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	pgdb "github.com/Autumn-27/artex/db"
-	"github.com/Autumn-27/artex/enrich"
-	"github.com/Autumn-27/artex/guard"
-	"github.com/Autumn-27/artex/intercept"
-	"github.com/Autumn-27/artex/traffic"
-	actool "github.com/Autumn-27/norma/tool"
+	"github.com/JuniorSilvaL/ARTEX/agent"
+	pgdb "github.com/JuniorSilvaL/ARTEX/db"
+	"github.com/JuniorSilvaL/ARTEX/enrich"
+	"github.com/JuniorSilvaL/ARTEX/guard"
+	"github.com/JuniorSilvaL/ARTEX/intercept"
+	"github.com/JuniorSilvaL/ARTEX/traffic"
+	actool "github.com/JuniorSilvaL/Norma/tool"
 )
 
 // Task is one engagement: a description + goal + its own exploration store,

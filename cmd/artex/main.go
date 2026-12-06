@@ -16,10 +16,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Autumn-27/artex/agent"
-	"github.com/Autumn-27/artex/config"
-	"github.com/Autumn-27/artex/selfupdate"
-	"github.com/Autumn-27/artex/server"
+	"github.com/JuniorSilvaL/ARTEX/agent"
+	"github.com/JuniorSilvaL/ARTEX/config"
+	"github.com/JuniorSilvaL/ARTEX/selfupdate"
+	"github.com/JuniorSilvaL/ARTEX/server"
 )
 
 // version is the build version, injected at release time via
