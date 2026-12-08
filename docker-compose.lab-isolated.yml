@@ -1,8 +1,15 @@
-# Lab isolado de teste — SEM egress (internal: true).
+# Lab isolado de teste — SEM egress (lab-internal: internal: true).
 # LLM, recon externo e downloads em runtime NÃO funcionam neste perfil.
 # Portas 18787/18788 — não colidem com o runtime (8787/8788).
 # Dados em volume Docker (artex-lab-data) — NÃO usa ./data do runtime.
 # Skills: só as da imagem (sem montar ./skills do host).
+#
+# Redes:
+#   lab-internal  — internal: true (artex↔postgres; sem egress)
+#   lab-publish   — bridge normal só no serviço artex — necessário para
+#                   ports: 127.0.0.1:18787 funcionar. Com artex só em
+#                   internal, Docker deixa NetworkSettings.Ports null
+#                   (HostConfig.PortBindings preenchido, mas sem listener no host).
 #
 # Exemplo (só quando autorizado):
 #   docker compose -f docker-compose.lab-isolated.yml up -d
@@ -70,6 +77,7 @@ services:
       - artex-lab-secrets:/app/secrets
     networks:
       - lab-internal
+      - lab-publish
     restart: unless-stopped
     read_only: true
     tmpfs:
@@ -91,6 +99,11 @@ networks:
     driver: bridge
     labels:
       artex.isolation: no-external-egress
+  # Bridge normal — só para publish localhost (ports:). Postgres NÃO entra aqui.
+  lab-publish:
+    driver: bridge
+    labels:
+      artex.isolation: host-publish-only
 
 volumes:
   pgdata-lab:
