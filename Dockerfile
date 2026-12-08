@@ -92,10 +92,10 @@ COPY skills/ /app/skills/
 RUN groupadd --gid 10001 artex \
     && useradd --uid 10001 --gid 10001 --no-create-home \
        --home-dir /app/data --shell /usr/sbin/nologin artex \
-    && mkdir -p /app/data \
+    && mkdir -p /app/data /app/secrets \
     && chown -R 10001:10001 /app
-# data/ (SQLite + jwt.key) — ponto de persistência
-VOLUME ["/app/data"]
+# data/ = SQLite / workspace; secrets/ = jwt.key (Compose: ARTEX_JWT_DIR=/app/secrets)
+VOLUME ["/app/data", "/app/secrets"]
 EXPOSE 8787 8788
 # USER efetivo no Compose: 10001:10001 (não fixar USER aqui para o entrypoint
 # continuar alinhado ao override do compose).

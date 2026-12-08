@@ -23,13 +23,17 @@ const (
 )
 
 // loadOrCreateJWTKey reads the 32-byte signing key from keyDir/jwt.key. keyDir is
-// the project base dir (next to the executable), NOT the browsable workspace root
-// (dataDir) — the signing key must never be listable/downloadable via the file
-// manager. Legacy installs kept it at dataDir/jwt.key; if present there and not yet
-// at the new location, it is migrated (key preserved, so sessions stay valid) and
-// the old file removed so it disappears from the workspace. On first run a random
-// key is generated and persisted.
+// typically the project base dir (next to the executable) or, under Docker
+// read_only rootfs, a dedicated secrets dir (e.g. /app/secrets via ARTEX_JWT_DIR).
+// It must NOT be the browsable workspace root (dataDir) — the signing key must
+// never be listable/downloadable via the file manager. Legacy installs kept it
+// at dataDir/jwt.key; if present there and not yet at the new location, it is
+// migrated (key preserved, so sessions stay valid) and the old file removed.
+// On first run a random key is generated and persisted.
 func loadOrCreateJWTKey(keyDir, dataDir string) ([]byte, error) {
+	if err := os.MkdirAll(keyDir, 0o700); err != nil {
+		return nil, fmt.Errorf("create jwt key dir: %w", err)
+	}
 	path := filepath.Join(keyDir, jwtKeyFilename)
 	// one-time migration out of the old in-workspace location.
 	if legacy := filepath.Join(dataDir, jwtKeyFilename); legacy != path {

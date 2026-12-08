@@ -130,9 +130,12 @@ services:
       ARTEX_LLM_MODEL: deepseek
       ARTEX_LLM_BASE_URL: http://egress:4000
       ARTEX_LLM_PROXY: ""
+      # jwt.key fora da rootfs read_only (não em data — browsable na UI).
+      ARTEX_JWT_DIR: /app/secrets
     # Sem ports — entrada só via ingress.
     volumes:
       - artex-ie-data:/app/data
+      - artex-ie-secrets:/app/secrets
     networks:
       net-app:
         ipv4_address: 172.28.66.10
@@ -180,3 +183,4 @@ networks:
 volumes:
   pgdata-ie:
   artex-ie-data:
+  artex-ie-secrets:

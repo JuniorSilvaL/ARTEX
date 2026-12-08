@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"syscall"
 	"time"
 
@@ -52,11 +53,21 @@ func main() {
 
 func run() int {
 	var (
-		addr    = flag.String("addr", ":8787", "HTTP listen address")
-		dataDir = flag.String("data", filepath.Join(config.BaseDir(), "data"), "data directory for SQLite stores (default: data/ next to the executable)")
-		proxy   = flag.String("proxy", "127.0.0.1:8788", "traffic recording proxy address (empty to disable)")
+		addr      = flag.String("addr", ":8787", "HTTP listen address")
+		dataDir   = flag.String("data", filepath.Join(config.BaseDir(), "data"), "data directory for SQLite stores (default: data/ next to the executable)")
+		proxy     = flag.String("proxy", "127.0.0.1:8788", "traffic recording proxy address (empty to disable)")
+		jwtDirFlg = flag.String("jwt-dir", "", "directory for jwt.key (default: base dir next to the binary; env ARTEX_JWT_DIR wins if set)")
 	)
 	flag.Parse()
+
+	// JWT key must live outside read-only rootfs in Docker (see ARTEX_JWT_DIR=/app/secrets).
+	jwtDir := config.BaseDir()
+	if v := strings.TrimSpace(*jwtDirFlg); v != "" {
+		jwtDir = v
+	}
+	if v := strings.TrimSpace(os.Getenv("ARTEX_JWT_DIR")); v != "" {
+		jwtDir = v
+	}
 
 	// hand the build version to the server package so GET /api/health can report it
 	// to the frontend top bar.
@@ -112,7 +123,8 @@ func run() int {
 		skillDir = abs
 	}
 	log.Printf("[config] skill 目录: %s", skillDir)
-	srv := server.New(ctx, mgr, skillDir, *dataDir, config.BaseDir())
+	log.Printf("[config] jwt dir: %s", jwtDir)
+	srv := server.New(ctx, mgr, skillDir, *dataDir, jwtDir)
 	httpSrv := &http.Server{
 		Addr:              *addr,
 		Handler:           srv.Handler(),
@@ -120,7 +132,7 @@ func run() int {
 	}
 
 	go func() {
-		log.Printf("ARTEX %s backend listening on %s (data=%s, workers=%d)", version, *addr, *dataDir, mgr.Workers())
+		log.Printf("ARTEX %s backend listening on %s (data=%s, jwt=%s, workers=%d)", version, *addr, *dataDir, jwtDir, mgr.Workers())
 		if err := httpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("serve: %v", err)
 		}

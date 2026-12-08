@@ -61,13 +61,17 @@ services:
       ARTEX_LLM_MODEL: ${ARTEX_LLM_MODEL:-}
       ARTEX_LLM_BASE_URL: ${ARTEX_LLM_BASE_URL:-}
       ARTEX_LLM_PROXY: ${ARTEX_LLM_PROXY:-}
+      # jwt.key fora da rootfs read_only (não em ./data — browsable na UI).
+      ARTEX_JWT_DIR: /app/secrets
     ports:
       # Risco mitigado: bind só em localhost (antes 8787 estava em 0.0.0.0).
       - "127.0.0.1:8787:8787"
       - "127.0.0.1:8788:8788"
     volumes:
-      # data/ (jwt.key, SQLite, etc.) no host — persiste entre rebuilds.
+      # data/ (SQLite, etc.) no host — persiste entre rebuilds.
       - ./data:/app/data
+      # JWT signing key (gravável sob read_only rootfs).
+      - artex-secrets:/app/secrets
       # skills do host sobrescrevem as da imagem; :ro — app não grava em skills.
       - ./skills:/app/skills:ro
     networks:
@@ -91,3 +95,4 @@ networks:
 
 volumes:
   pgdata:
+  artex-secrets:

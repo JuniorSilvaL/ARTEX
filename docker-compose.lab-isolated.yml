@@ -58,12 +58,16 @@ services:
       # Sem chaves LLM por padrão neste perfil (sem egress).
       ANTHROPIC_API_KEY: ""
       OPENAI_API_KEY: ""
+      # jwt.key fora da rootfs read_only (não usar /app/data — browsable).
+      ARTEX_JWT_DIR: /app/secrets
     ports:
       - "127.0.0.1:18787:8787"
       - "127.0.0.1:18788:8788"
     volumes:
-      # Isolado do ./data do runtime (jwt/SQLite do uso normal).
+      # Isolado do ./data do runtime (SQLite do uso normal).
       - artex-lab-data:/app/data
+      # JWT signing key (gravável sob read_only rootfs).
+      - artex-lab-secrets:/app/secrets
     networks:
       - lab-internal
     restart: unless-stopped
@@ -91,3 +95,4 @@ networks:
 volumes:
   pgdata-lab:
   artex-lab-data:
+  artex-lab-secrets:
