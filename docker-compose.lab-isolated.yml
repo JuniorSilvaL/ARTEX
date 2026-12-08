@@ -1,17 +1,16 @@
-# Lab isolado de teste — SEM egress (lab-internal: internal: true).
-# LLM, recon externo e downloads em runtime NÃO funcionam neste perfil.
-# Portas 18787/18788 — não colidem com o runtime (8787/8788).
+# Lab isolado de teste — app SEM egress (artex só em lab-internal: internal: true).
+# LLM, recon externo e downloads em runtime NÃO devem funcionar no serviço artex.
+# UI via lab-proxy (Caddy): 127.0.0.1:18787 — não colide com runtime (8787/8788).
 # Dados em volume Docker (artex-lab-data) — NÃO usa ./data do runtime.
 # Skills: só as da imagem (sem montar ./skills do host).
 #
 # Redes:
-#   lab-internal  — internal: true (artex↔postgres; sem egress)
-#   lab-publish   — bridge normal só no serviço artex — necessário para
-#                   ports: 127.0.0.1:18787 funcionar. Com artex só em
-#                   internal, Docker deixa NetworkSettings.Ports null
-#                   (HostConfig.PortBindings preenchido, mas sem listener no host).
+#   lab-internal  — internal: true (postgres + artex + lab-proxy↔artex; sem egress da app)
+#   lab-publish   — bridge normal SÓ no lab-proxy — materializa ports no host.
+#                   NÃO colocar artex aqui: §10 (2026-12-08) mostrou egress/DNS via essa NIC.
+# Plano: docs/planos/2026-12-08-lab-proxy-sem-egress.md
 #
-# Exemplo (só quando autorizado):
+# Exemplo (só quando autorizado — usuário):
 #   docker compose -f docker-compose.lab-isolated.yml up -d
 # UI lab: http://127.0.0.1:18787
 name: artex-lab-isolated
@@ -67,9 +66,7 @@ services:
       OPENAI_API_KEY: ""
       # jwt.key fora da rootfs read_only (não usar /app/data — browsable).
       ARTEX_JWT_DIR: /app/secrets
-    ports:
-      - "127.0.0.1:18787:8787"
-      - "127.0.0.1:18788:8788"
+    # Sem ports no host — UI via lab-proxy.
     volumes:
       # Isolado do ./data do runtime (SQLite do uso normal).
       - artex-lab-data:/app/data
@@ -77,7 +74,6 @@ services:
       - artex-lab-secrets:/app/secrets
     networks:
       - lab-internal
-      - lab-publish
     restart: unless-stopped
     read_only: true
     tmpfs:
@@ -93,13 +89,43 @@ services:
       artex.role: lab-isolated
       artex.isolation: no-external-egress
 
+  lab-proxy:
+    # Caddy — única publish no host. Digest SHA pendente (§5), igual ingress.
+    image: caddy:2-alpine
+    depends_on:
+      - artex
+    ports:
+      - "127.0.0.1:18787:80"
+      # Mitm/proxy ARTEX — descomente com o bloco :8080 no Caddyfile:
+      # - "127.0.0.1:18788:8080"
+    volumes:
+      - ./lab-proxy/Caddyfile:/etc/caddy/Caddyfile:ro
+    networks:
+      - lab-internal
+      - lab-publish
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+      - /config:rw,noexec,nosuid,size=16m
+      - /data:rw,noexec,nosuid,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    init: true
+    pids_limit: 64
+    labels:
+      artex.role: lab-proxy
+      artex.isolation: host-publish-only
+
 networks:
   lab-internal:
     internal: true
     driver: bridge
     labels:
       artex.isolation: no-external-egress
-  # Bridge normal — só para publish localhost (ports:). Postgres NÃO entra aqui.
+  # Bridge normal — só lab-proxy (ports). NÃO anexar artex (egress).
   lab-publish:
     driver: bridge
     labels:

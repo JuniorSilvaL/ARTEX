@@ -6,7 +6,7 @@
 #   chmod +x lab-rebuild-up.sh   # uma vez
 #   ./lab-rebuild-up.sh
 #
-# UI: http://127.0.0.1:18787
+# UI: http://127.0.0.1:18787  (via lab-proxy Caddy)
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -27,10 +27,16 @@ fi
 test -x "dist/${TARGETARCH}/artex"
 echo "[lab] binário OK: dist/${TARGETARCH}/artex"
 
-echo "[lab] compose build + up (lab-isolated)"
+echo "[lab] compose build + up (lab-isolated + lab-proxy)"
 docker compose -f docker-compose.lab-isolated.yml build --no-cache
 docker compose -f docker-compose.lab-isolated.yml up -d --force-recreate
 
+echo "[lab] docker port lab-proxy (esperado: 80 -> 127.0.0.1:18787):"
+docker port artex-lab-isolated-lab-proxy-1 2>/dev/null || echo "[lab] container lab-proxy ainda não listável"
+
 echo "[lab] últimos logs artex:"
 docker logs --tail 40 artex-lab-isolated-artex-1 || true
+echo "[lab] últimos logs lab-proxy:"
+docker logs --tail 20 artex-lab-isolated-lab-proxy-1 2>/dev/null || true
 echo "[lab] UI: http://127.0.0.1:18787"
+echo "[lab] §10 (usuário): compose exec artex curl -sS -m 3 -I https://1.1.1.1 || true  # esperado: falha"

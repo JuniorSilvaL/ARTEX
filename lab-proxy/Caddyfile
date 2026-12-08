@@ -1,0 +1,13 @@
+# Lab isolado — Caddy (docker-compose.lab-isolated.yml)
+# Publish no host: 127.0.0.1:18787 -> :80 deste container -> artex:8787
+# ARTEX não publica portas no host neste perfil (só lab-internal).
+# Sem TLS (localhost).
+
+:80 {
+	reverse_proxy artex:8787
+}
+
+# Proxy do mitm/proxy ARTEX (:8788) — mapeie 127.0.0.1:18788:8080 no compose se precisar:
+# :8080 {
+# 	reverse_proxy artex:8788
+# }
