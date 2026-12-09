@@ -35,5 +35,6 @@ docker logs --tail 30 "$ARTEX_CTR" 2>/dev/null || true
 echo "[ie] últimos logs ingress:"
 docker logs --tail 15 "$INGRESS_CTR" 2>/dev/null || true
 echo "[ie] UI: http://127.0.0.1:28787"
-echo "[ie] validar (VM): ./ie-validate.sh"
+echo "[ie] validar (VM): ./ie-validate.sh   # s10 + ie-publish-check"
+echo "[ie] publish só: ./ie-publish-check.sh"
 echo "[ie] host/LAN (PC): ./ie-host-exposure-check.sh"
