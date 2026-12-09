@@ -1,11 +1,14 @@
-# Perfil Ingress + Egress segregados — só YAML (sem up nesta rodada).
+# Perfil Ingress + Egress segregados.
 #
 #   Usuario -> ingress (Caddy) -> artex  |  artex -> egress (LiteLLM) -> DeepSeek
 #
 # Redes:
-#   net-front  172.28.67.0/24  internal  — ingress + artex
-#   net-app    172.28.66.0/24  internal  — artex + postgres + egress
-#   net-wan    bridge (internet)         — só egress
+#   net-front    172.28.67.0/24  internal  — ingress + artex
+#   net-app      172.28.66.0/24  internal  — artex + postgres + egress
+#   net-wan      bridge (internet)         — só egress
+#   net-publish  bridge normal             — SÓ ingress — materializa ports no host
+#                (espelha lab-publish; NÃO anexar artex — evita egress via NIC publish)
+#                Passo 25b: docs/planos/2026-12-08-ie-net-publish.md
 #
 # IPs:
 #   ingress 172.28.67.2
@@ -16,9 +19,8 @@
 # Host: 127.0.0.1:28787 -> ingress:80 -> artex:8787 (ARTEX sem ports)
 # Secrets: DEEPSEEK_API_KEY só no egress; ARTEX usa LITELLM_MASTER_KEY
 #
-# Quando autorizado:
-#   docker compose -f docker-compose.ingress-egress.yml build
-#   docker compose -f docker-compose.ingress-egress.yml up -d
+# Quando autorizado (usuário; Agent NÃO executa):
+#   ./ie-up.sh && ./ie-validate.sh
 # UI: http://127.0.0.1:28787
 name: artex-ingress-egress
 
@@ -84,7 +86,8 @@ services:
       artex.isolation: litellm-wan-only
 
   ingress:
-    # Caddy — única publish no host. Digest SHA pendente (§5).
+    # Caddy — única publish no host. Precisa net-publish (bridge) além de net-front
+    # internal — senão NetworkSettings.Ports fica null (Passo 25b / lab-publish).
     image: caddy:2-alpine
     ports:
       - "127.0.0.1:28787:80"
@@ -93,6 +96,7 @@ services:
     networks:
       net-front:
         ipv4_address: 172.28.67.2
+      net-publish:
     depends_on:
       - artex
     restart: unless-stopped
@@ -109,7 +113,7 @@ services:
     pids_limit: 64
     labels:
       artex.role: ingress
-      artex.isolation: front-only
+      artex.isolation: host-publish-only
 
   artex:
     build:
@@ -179,6 +183,11 @@ networks:
     driver: bridge
     labels:
       artex.isolation: egress-wan
+  # Bridge normal — só ingress (ports). NÃO anexar artex/postgres/egress.
+  net-publish:
+    driver: bridge
+    labels:
+      artex.isolation: host-publish-only
 
 volumes:
   pgdata-ie:
