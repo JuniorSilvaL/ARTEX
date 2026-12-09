@@ -41,3 +41,4 @@ docker logs --tail 20 artex-lab-isolated-lab-proxy-1 2>/dev/null || true
 echo "[lab] UI: http://127.0.0.1:18787"
 echo "[lab] §10 (usuário): ./lab-s10-check.sh   # esperado: PASS (app sem egress)"
 echo "[lab] host/LAN (no PC): ./lab-host-exposure-check.sh   # esperado: PASS (18787 nao exposto)"
+echo "[lab] Playwright (P4): ./lab-playwright-check.sh   # esperado: PASS /ms-playwright"

@@ -14,3 +14,10 @@ bench/.env
 bench/scheduler.py
 bench/entrypoint_v2.sh
 bench/seed_v2.sh
+# Secrets — não enviar no contexto de docker build (P3 / Passo 22)
+.env
+egress/.env
+llm-gw/.env
+# Ruído local
+**/.DS_Store
+*.log

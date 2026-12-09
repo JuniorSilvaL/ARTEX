@@ -53,6 +53,8 @@ ARG PLAYWRIGHT_VERSION=1.65.1
 ARG PLAYWRIGHT_MCP_INTEGRITY=sha512-4SL9OSINmik3+EObCYJIxH8BkhcqqGU6CM8XIgztW015iBVR9WR6Q0xF180Ery+xuEVyyK5r6nC2bOg3zjgCoA==
 ARG PLAYWRIGHT_CLI_INTEGRITY=sha512-v1qjq3/ssK2lf9z/+Cu0gHGXm2uDgAQwq5fWPCBM1SxkJqcB0FOyvbbsTrpPn4j4WJey8bLTYT4tEB8o4FbwBw==
 ARG PLAYWRIGHT_INTEGRITY=sha512-vJ1FuoOrNwOKHUIVEvSt3jT1L+wjjDpwhwIstKtfvTh8XIG4FG4bIFuvNdMxi81LGfAhUgUZleVFaOLY4RIUUw==
+# P4 / Passo 23: path fixo legível por uid 10001 (Compose), não /root/.cache/ms-playwright
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 RUN set -eux; \
     verify_npm_tgz() { \
       url="$1"; dest="$2"; want="$3"; \
@@ -77,6 +79,8 @@ RUN set -eux; \
     playwright install --with-deps chromium; \
     "$(npm root -g)/@playwright/mcp/node_modules/.bin/playwright-core" install chromium; \
     rm -rf /var/lib/apt/lists/*
+# Browsers em PLAYWRIGHT_BROWSERS_PATH legíveis pelo user 10001 do Compose
+RUN chmod -R a+rX /ms-playwright
 WORKDIR /app
 # Binário pré-compilado da arquitetura correspondente (dist/amd64/artex ou dist/arm64/artex)
 COPY dist/${TARGETARCH}/artex /app/artex
