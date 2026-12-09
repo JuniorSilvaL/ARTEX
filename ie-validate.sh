@@ -59,6 +59,7 @@ echo ""
 echo "[ie-validate] lembrete PC (não roda aqui):"
 echo "  ./ie-host-exposure-check.sh          # esperado: PASS :28787 nao exposto na LAN"
 echo "  UI só em http://127.0.0.1:28787"
+echo "[ie-validate] logs: ./ie-logs.sh caddy|egress|artex|postgres|all"
 
 # Preferir exit 2 se stack; senão 1 se qualquer check falhou
 if [[ "$ec_s10" -eq 2 || "$ec_pub" -eq 2 ]]; then

@@ -17,7 +17,7 @@ name: artex-lab-isolated
 
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:a0aa83bb6b608d6d3471e79745b6be0fd25f09d1ae6a2ad87bb4b0074816ffbf
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-artex}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
@@ -90,8 +90,8 @@ services:
       artex.isolation: no-external-egress
 
   lab-proxy:
-    # Caddy — única publish no host. Digest SHA pendente (§5), igual ingress.
-    image: caddy:2-alpine
+    # Caddy — única publish no host. Digest pinado (Passo 24 inspect PASS).
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     depends_on:
       - artex
     ports:

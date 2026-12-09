@@ -47,6 +47,9 @@ RUN set -eux; \
 # Pré-instala Playwright MCP e CLI (global), para não baixar via npx em runtime.
 # Versões pinadas (Chromium 159.0.8154.6 / rev 1255) — corrigem CVE-2026-125350;
 # não usar @latest. Integrity SRI (sha512) do registry.npmjs.org em 2026-12-05.
+# CFT linux64 zip SHA (Passo 24 digests-inspect --chromium; 2026-12-08):
+#   CFT_ZIP_SHA256=370601106c1b5619aae5f06f7a3fdc60836486135934779461e2a208d777f596
+#   URL: https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.6/linux64/chrome-linux64.zip
 ARG PLAYWRIGHT_MCP_VERSION=0.0.86
 ARG PLAYWRIGHT_CLI_VERSION=0.1.25
 ARG PLAYWRIGHT_VERSION=1.65.1

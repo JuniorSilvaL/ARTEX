@@ -3,9 +3,15 @@
 # Builder — compila o binário Linux do ARTEX. NÃO é a imagem de runtime
 # (runtime = Dockerfile + COPY dist/${TARGETARCH}/artex).
 #
-# Gate obrigatório antes do binário:
+# Gate obrigatório antes do binário (stage builder/export):
 #   go mod download → go mod verify
 # Se verify falhar, o build aborta e não há dist/.
+#
+# Passo 27 / Fase 1 — audit de deps (NÃO bloqueia export):
+#   docker build -f Dockerfile.build --target audit .
+#   ou: ./audit-check.sh
+#   Sequência: go mod verify → govulncheck (versão pinada) → npm ci + npm audit em web/
+# Fase 2 (futuro, sob pedido): mover RUNs de audit para antes de build.sh no builder.
 #
 # Saída (stage export): /out/<arch>/artex  →  no host: dist/<arch>/artex
 # (layout esperado pelo Dockerfile de runtime).
@@ -14,13 +20,38 @@
 #   docker build -f Dockerfile.build --target export \
 #     --build-arg TARGETARCH=amd64 \
 #     -o type=local,dest=./dist .
+#   docker build -f Dockerfile.build --target audit .
 #
-# Digests das bases: pin futuro (P3/docs). Tags flutuantes nesta versão do arquivo.
+# Digests das bases: Passo 24 inspect PASS (2026-12-08).
 
 ARG TARGETARCH=amd64
 
-FROM node:22-bookworm AS builder
-COPY --from=golang:1.26-bookworm /usr/local/go /usr/local/go
+# --- Passo 27 Fase 1: audit independente do export ---
+FROM node:22-bookworm@sha256:452a97b71465cc1dfb61eddf8e5f3b6f156bab7de21f37d25d8a61eaccc24844 AS audit
+COPY --from=golang:1.26-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff /usr/local/go /usr/local/go
+ENV PATH=/usr/local/go/bin:/root/go/bin:$PATH \
+    GOTOOLCHAIN=local \
+    CGO_ENABLED=0 \
+    GOPATH=/root/go
+
+# Pin explícito — não usar @latest (Passo 27).
+ARG GOVULNCHECK_VERSION=v1.1.4
+
+WORKDIR /src
+COPY . .
+
+RUN set -eux; \
+    go mod download; \
+    go mod verify; \
+    go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"; \
+    govulncheck ./...; \
+    cd web; \
+    npm ci; \
+    npm audit --omit=dev
+
+# --- Builder / export (sem audit nesta fase) ---
+FROM node:22-bookworm@sha256:452a97b71465cc1dfb61eddf8e5f3b6f156bab7de21f37d25d8a61eaccc24844 AS builder
+COPY --from=golang:1.26-bookworm@sha256:3b99e9aac875be108f84977411858dff8155b1ee26f154a4c025139f7b3353ff /usr/local/go /usr/local/go
 ENV PATH=/usr/local/go/bin:$PATH \
     GOTOOLCHAIN=local \
     CGO_ENABLED=0
