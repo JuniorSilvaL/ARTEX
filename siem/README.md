@@ -35,9 +35,10 @@ ARTEX UI continua em `:28787` / `:18787` — **não** misturar redes deste compo
 
 ## Isolamento (v1)
 
-- Rede `siem-internal` (`internal: true`).
-- Publish só loopback.
-- **Não** anexar `artex` / `egress` a esta rede no v1 (coleta via Agent no **host**, não via NIC compartilhada).
+- Rede `siem-internal` (`internal: true`) — comunicação interna ES ↔ Kibana ↔ Filebeat.
+- Rede `siem-publish` (bridge **sem** `internal: true`) **só** em `kibana` e `elasticsearch` — necessária para o Docker materializar o publish `127.0.0.1:5602` / `:9201` no host (espelho de `net-publish` do IE, Passo 25b). `filebeat-lab-next` fica **só** em `siem-internal`.
+- Publish só loopback (`127.0.0.1`). Na VPS, remover publish/`siem-publish` e usar túnel SSH.
+- **Não** anexar `artex` / `egress` a estas redes no v1 (coleta via Agent no **host**, não via NIC compartilhada).
 - Sizing: ES+Kibana pedem RAM; não esmagar ARTEX na mesma VM pequena sem dimensionar (plano Fase D).
 
 ## Relação com a matriz

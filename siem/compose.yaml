@@ -23,8 +23,10 @@ services:
       - siem-es-data:/usr/share/elasticsearch/data
     networks:
       - siem-internal
+      # Bridge normal (sem internal: true) para materializar publish 127.0.0.1:9201 no host (espelho Passo 25b).
+      - siem-publish
     ports:
-      # Lab local — na VPS preferir remover publish e usar túnel SSH.
+      # Lab local — na VPS preferir remover publish/siem-publish e usar túnel SSH.
       - "127.0.0.1:9201:9200"
     healthcheck:
       test:
@@ -58,6 +60,8 @@ services:
       XPACK_REPORTING_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY}
     networks:
       - siem-internal
+      # Bridge normal (sem internal: true) para materializar publish 127.0.0.1:5602 no host (espelho Passo 25b).
+      - siem-publish
     ports:
       - "127.0.0.1:5602:5601"
     depends_on:
@@ -112,6 +116,12 @@ networks:
     driver: bridge
     labels:
       cyber-lab.isolation: siem-no-external-egress
+  # Bridge normal — SÓ nos serviços com publish no host (kibana / elasticsearch).
+  # NÃO anexar filebeat-lab-next (fica só em siem-internal).
+  siem-publish:
+    driver: bridge
+    labels:
+      cyber-lab.isolation: siem-host-publish-only
 
 volumes:
   siem-es-data:
