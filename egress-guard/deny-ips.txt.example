@@ -1,0 +1,6 @@
+# Blacklist (FW6) — um IPv4/CIDR por linha.
+# Copiar para deny-ips.txt se for usar block de origem/destino.
+# Vazio = sem blacklist.
+#
+# 203.0.113.10
+# 198.51.100.0/24

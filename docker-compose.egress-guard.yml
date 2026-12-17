@@ -1,0 +1,43 @@
+# Overlay opt-in — egress-guard (host nft / DOCKER-USER)
+# Agent NUNCA executa up sem OK no chat.
+#
+# Uso (usuário):
+#   docker compose \
+#     -f docker-compose.ingress-egress.yml \
+#     -f docker-compose.egress-guard.yml \
+#     up -d
+#
+# NÃO usar com lab-isolated.
+# Privilegio: NET_ADMIN + NET_RAW + network_mode host.
+
+services:
+  egress-guard:
+    image: alpine:3.20
+    container_name: artex-egress-guard
+    network_mode: host
+    pid: host
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      EGRESS_MODE: ${EGRESS_MODE:-monitor}
+      EGRESS_NFT_COMMENT: ${EGRESS_NFT_COMMENT:-artex-egress-guard}
+      EGRESS_DENY_IMDS: ${EGRESS_DENY_IMDS:-1}
+      EGRESS_ALLOWLIST: /guard/allowlist.txt
+      EGRESS_DENY_IPS: /guard/deny-ips.txt
+    volumes:
+      - ./egress-guard:/guard:ro
+    # Aplica na subida; script em monitor = dry-run documental (sem nft add drop).
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        apk add --no-cache bash nftables bind-tools >/dev/null
+        if [ ! -f /guard/allowlist.txt ]; then
+          echo "[egress-guard] copiar allowlist.txt.example -> allowlist.txt no host"
+          exit 1
+        fi
+        exec /guard/egress-guard.sh apply
+    restart: "no"
+    labels:
+      artex.role: egress-guard
+      artex.isolation: host-nft-opt-in

@@ -1,0 +1,9 @@
+# Destinos de SAÍDA permitidos (um por linha).
+# Copiar para allowlist.txt (não commitar segredos; este arquivo é exemplo).
+# Formatos: IPv4, CIDR, ou hostname (resolvido no apply — usuário).
+#
+# LiteLLM / DeepSeek (ajustar se a API mudar)
+api.deepseek.com
+# Exemplos opcionais DNS públicos só se o egress precisar resolver fora do Docker DNS:
+# 1.1.1.1
+# 8.8.8.8

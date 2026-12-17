@@ -57,13 +57,14 @@ ARTEX UI continua em `:28787` / `:18787` — **não** misturar redes deste compo
 
 ## Como subir depois (usuário; Agent NÃO roda)
 
+Runbook completo: [`../../docs/analises/2026-12-17-subir-defesa-runbook.md`](../../docs/analises/2026-12-17-subir-defesa-runbook.md)
+
 ```bash
 cd ARTEX/siem
 cp .env.example .env   # definir ELASTIC_PASSWORD / KIBANA_ENCRYPTION_KEY
 docker compose up -d
 # Kibana SOC: http://127.0.0.1:5602
-# Lab alvo + defense-check: ver lab-next-sqlite/README.md
-# Enroll Elastic Agent (infra ARTEX) — elastic-agent/README.md
+# Depois: lab-next up + ./defense-check.sh
 ```
 
 VPS: firewall só SSH; Kibana **não** público — só túnel (plano Fase C).
