@@ -1,0 +1,37 @@
+# Exemplo — NÃO é policy Fleet pronta.
+# Agent NUNCA aplica/enroll sem OK no chat.
+# Ajustar hosts/credenciais após bootstrap do compose SIEM (usuário).
+
+id: artex-siem-agent-example
+revision: 1
+
+outputs:
+  default:
+    type: elasticsearch
+    hosts: ["http://127.0.0.1:9201"]
+    username: "elastic"
+    password: "${ELASTIC_PASSWORD}"
+    # Em produção/VPS: TLS + API key; sem publish público.
+
+inputs:
+  # Placeholder: logs Caddy (ajustar path real do volume/host)
+  - id: caddy-access
+    type: logfile
+    data_stream:
+      namespace: artex
+      dataset: caddy.access
+    paths:
+      - /var/log/caddy/*.log
+      - /var/log/artex-caddy/*.log
+
+  # Placeholder: journal/system (VPS/host)
+  - id: system-auth-hint
+    type: system/metrics
+    data_stream:
+      namespace: artex
+      dataset: system
+    metricsets: ["uptime"]
+    # Preferir integrações Fleet System/Auth na UI — este bloco é só stub.
+
+# Preferência do projeto: gerenciar via Fleet no Kibana :5602
+# e tratar este YAML só como referência de fontes.

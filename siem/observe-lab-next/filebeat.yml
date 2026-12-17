@@ -1,0 +1,37 @@
+# Filebeat — defesa lab-next → ES do SIEM (ARTEX/siem)
+# Agent NÃO executa. Lê bind-mount compartilhado com lab-next-sqlite.
+
+filebeat.inputs:
+  - type: filestream
+    id: lab-next-defense
+    enabled: true
+    paths:
+      - /var/log/app/*.ndjson
+    parsers:
+      - ndjson:
+          target: ""
+          overwrite_keys: true
+          add_error_key: true
+
+processors:
+  - add_fields:
+      target: lab
+      fields:
+        name: lab-next-sqlite
+        role: defense
+
+setup.ilm.enabled: false
+setup.template.enabled: true
+setup.template.name: "lab-next-defense"
+setup.template.pattern: "lab-next-defense-*"
+setup.template.settings:
+  index.number_of_shards: 1
+
+output.elasticsearch:
+  hosts: ["http://elasticsearch:9200"]
+  username: "${FILEBEAT_ES_USERNAME:elastic}"
+  password: "${FILEBEAT_ES_PASSWORD}"
+  index: "lab-next-defense-%{+yyyy.MM.dd}"
+
+logging.level: info
+logging.to_files: false

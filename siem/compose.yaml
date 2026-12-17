@@ -1,0 +1,117 @@
+# SIEM — Elasticsearch + Kibana (base Elastic Security)
+# Agent NUNCA executa up/build sem OK explícito no chat.
+# Plano: docs/planos/2026-12-16-defesa-trafego-vps-elastic.md
+# Observe didático lab-next = Kibana :5601; este SOC = :5602 (+ filebeat-lab-next).
+#
+# Quando autorizado (usuário):
+#   cp .env.example .env && docker compose up -d
+# Kibana SOC: http://127.0.0.1:5602
+
+name: artex-siem
+
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "true"
+      xpack.security.http.ssl.enabled: "false"
+      xpack.security.transport.ssl.enabled: "false"
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD:?defina ELASTIC_PASSWORD no .env}
+      ES_JAVA_OPTS: ${ES_JAVA_OPTS:--Xms512m -Xmx512m}
+    volumes:
+      - siem-es-data:/usr/share/elasticsearch/data
+    networks:
+      - siem-internal
+    ports:
+      # Lab local — na VPS preferir remover publish e usar túnel SSH.
+      - "127.0.0.1:9201:9200"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -sS -u elastic:$${ELASTIC_PASSWORD} http://127.0.0.1:9200 >/dev/null || exit 1",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+    mem_limit: 1g
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    labels:
+      cyber-lab.role: artex-siem-elasticsearch
+      cyber-lab.scope: defesa-soc
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.15.3
+    environment:
+      SERVER_HOST: 0.0.0.0
+      SERVER_PUBLICBASEURL: ${KIBANA_PUBLIC_BASE_URL:-http://127.0.0.1:5602}
+      ELASTICSEARCH_HOSTS: http://elasticsearch:9200
+      ELASTICSEARCH_USERNAME: kibana_system
+      ELASTICSEARCH_PASSWORD: ${KIBANA_SYSTEM_PASSWORD:?defina KIBANA_SYSTEM_PASSWORD no .env}
+      XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY:?defina KIBANA_ENCRYPTION_KEY no .env}
+      XPACK_SECURITY_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY}
+      XPACK_REPORTING_ENCRYPTIONKEY: ${KIBANA_ENCRYPTION_KEY}
+    networks:
+      - siem-internal
+    ports:
+      - "127.0.0.1:5602:5601"
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -sS http://127.0.0.1:5601/api/status >/dev/null || exit 1",
+        ]
+      interval: 20s
+      timeout: 5s
+      retries: 30
+      start_period: 90s
+    mem_limit: 1g
+    labels:
+      cyber-lab.role: artex-siem-kibana
+      cyber-lab.scope: defesa-soc
+
+  # Defesa do alvo lab-next: lê NDJSON no host (bind compartilhado).
+  # Path: ../../lab-next-sqlite/data/app-logs (relativo a este compose).
+  filebeat-lab-next:
+    image: docker.elastic.co/beats/filebeat:8.15.3
+    user: root
+    command: ["filebeat", "-e", "-strict.perms=false"]
+    environment:
+      FILEBEAT_ES_USERNAME: ${FILEBEAT_ES_USERNAME:-elastic}
+      FILEBEAT_ES_PASSWORD: ${ELASTIC_PASSWORD:?defina ELASTIC_PASSWORD no .env}
+    networks:
+      - siem-internal
+    volumes:
+      - ./observe-lab-next/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - ../../lab-next-sqlite/data/app-logs:/var/log/app:ro
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    labels:
+      cyber-lab.role: artex-siem-filebeat-lab-next
+      cyber-lab.scope: defesa-lab-next
+
+networks:
+  siem-internal:
+    internal: true
+    driver: bridge
+    labels:
+      cyber-lab.isolation: siem-no-external-egress
+
+volumes:
+  siem-es-data:
