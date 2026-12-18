@@ -12,14 +12,14 @@ Eventos NDJSON do alvo indexados em `lab-next-defense-*` pelo `filebeat-lab-next
 |-------|----------------|
 | `lab.name` | `lab-next-sqlite` |
 | `lab.role` | `defense` |
-| `event` | `login_fail` |
-| `status` | `401` |
-| `route` | `/api/login` |
+| `event.action` (e `app.event`) | `login_fail` |
+| `http.response.status_code` (e `app.status`) | `401` |
+| `url.path` (e `app.route`) | `/api/login` |
 
 ## Query de descoberta (KQL / Lucene — ajustar na UI)
 
 ```text
-lab.name: "lab-next-sqlite" and (event: "login_fail" or status: 401)
+lab.name: "lab-next-sqlite" and (event.action: "login_fail" or http.response.status_code: 401)
 ```
 
 ## Regra sugerida (Elastic Security — manual)

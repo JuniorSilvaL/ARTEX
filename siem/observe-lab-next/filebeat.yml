@@ -9,7 +9,7 @@ filebeat.inputs:
       - /var/log/app/*.ndjson
     parsers:
       - ndjson:
-          target: ""
+          target: "app"
           overwrite_keys: true
           add_error_key: true
 
@@ -19,6 +19,16 @@ processors:
       fields:
         name: lab-next-sqlite
         role: defense
+  - copy_fields:
+      fields:
+        - from: app.event
+          to: event.action
+        - from: app.status
+          to: http.response.status_code
+        - from: app.route
+          to: url.path
+      fail_on_error: false
+      ignore_missing: true
 
 setup.ilm.enabled: false
 setup.template.enabled: true
