@@ -23,6 +23,7 @@ Matriz: [`../../docs/analises/2026-12-16-defesa-matriz-trafego-elastic-security.
 | Filebeat ARTEX IE | `observe-artex-ie/filebeat.yml` + serviço `filebeat-artex-ie` | Access log JSON Caddy (`../data/ie-logs/caddy`) → índice `artex-ie-defense-*` |
 | Detecção lab-next | `detection/lab-next-login-fail.md` | Regra 401 / `login_fail` (**PASS** na VM) |
 | Detecção ARTEX IE | `detection/artex-ie-ingress.md` | Stub regra 401 ingress `:28787` (usuário cria no Security) |
+| Scripts ARTEX IE defesa | `../ie-defense-up.sh` · `../ie-defense-check.sh` · `../ie-defense-debug.sh` | Subida (`--check`), prova 401 e diagnóstico Caddy/Filebeat/ES (**usuário**) |
 | Elastic Agent | `elastic-agent/elastic-agent.example.yml` | Stub coleta host/Caddy/Docker — enroll = usuário |
 | Bootstrap Kibana | `siem-bootstrap-kibana.sh` | Alinha senha `kibana_system` no ES + reinicia Kibana (**usuário**) |
 | Secrets | `.env.example` | Copiar para `.env` (**usuário**); não commitar `.env` |

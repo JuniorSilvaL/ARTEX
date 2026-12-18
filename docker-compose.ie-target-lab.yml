@@ -1,0 +1,25 @@
+# Overlay opt-in — ARTEX IE ↔ lab-next-sqlite (Passo I8)
+# Agent NUNCA executa up/build sem OK explícito no chat.
+# Plano: docs/planos/2026-12-18-passo-i8-artex-lab-target-net.md
+#
+# Pré-requisito (usuário, uma vez no host):
+#   docker network create --internal --label cyber-lab.isolation=artex-to-lab-target lab-target-net
+#
+# Uso (usuário):
+#   docker compose \
+#     -f docker-compose.ingress-egress.yml \
+#     -f docker-compose.ie-target-lab.yml \
+#     up -d
+#
+# Anexa SOMENTE artex à lab-target-net (external).
+# NÃO anexa ingress / egress / postgres (mantém isolamento WAN).
+
+services:
+  artex:
+    networks:
+      - lab-target-net
+
+networks:
+  lab-target-net:
+    external: true
+    name: lab-target-net
