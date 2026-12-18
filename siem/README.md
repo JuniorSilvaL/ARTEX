@@ -22,6 +22,7 @@ Matriz: [`../../docs/analises/2026-12-16-defesa-matriz-trafego-elastic-security.
 | Filebeat lab-next | `observe-lab-next/filebeat.yml` + serviço `filebeat-lab-next` | NDJSON do alvo → índice `lab-next-defense-*` |
 | Detecção | `detection/lab-next-login-fail.md` | Stub regra 401 / `login_fail` (usuário cria no Security) |
 | Elastic Agent | `elastic-agent/elastic-agent.example.yml` | Stub coleta host/Caddy/Docker — enroll = usuário |
+| Bootstrap Kibana | `siem-bootstrap-kibana.sh` | Alinha senha `kibana_system` no ES + reinicia Kibana (**usuário**) |
 | Secrets | `.env.example` | Copiar para `.env` (**usuário**); não commitar `.env` |
 
 ## Portas (host)
@@ -62,11 +63,16 @@ Runbook completo: [`../../docs/analises/2026-12-17-subir-defesa-runbook.md`](../
 
 ```bash
 cd ARTEX/siem
-cp .env.example .env   # definir ELASTIC_PASSWORD / KIBANA_ENCRYPTION_KEY
+cp -n .env.example .env   # definir ELASTIC_PASSWORD / KIBANA_SYSTEM_PASSWORD / KIBANA_ENCRYPTION_KEY
 docker compose up -d
-# Kibana SOC: http://127.0.0.1:5602
+# No 1º bootstrap (se Kibana exibir "not ready yet" / 401 kibana_system):
+chmod +x siem-bootstrap-kibana.sh
+./siem-bootstrap-kibana.sh
+# Kibana SOC: http://127.0.0.1:5602  (login: elastic + ELASTIC_PASSWORD)
 # Depois: lab-next up + ./defense-check.sh
 ```
+
+Evidência PASS na VM: [`../../docs/analises/2026-12-17-siem-bootstrap-pass.md`](../../docs/analises/2026-12-17-siem-bootstrap-pass.md).
 
 VPS: firewall só SSH; Kibana **não** público — só túnel (plano Fase C).
 
