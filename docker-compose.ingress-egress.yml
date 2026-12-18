@@ -93,6 +93,8 @@ services:
       - "127.0.0.1:28787:80"
     volumes:
       - ./ingress/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Bind no host — Filebeat SIEM (ARTEX/siem) lê o mesmo path em :ro.
+      - ./data/ie-logs/caddy:/var/log/caddy
     networks:
       net-front:
         ipv4_address: 172.28.67.2

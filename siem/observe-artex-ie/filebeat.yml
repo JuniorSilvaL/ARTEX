@@ -1,0 +1,50 @@
+# Filebeat — defesa ARTEX IE (ingress Caddy) → ES do SIEM (ARTEX/siem)
+# Agent NÃO executa. Lê bind-mount compartilhado com ARTEX ingress (../data/ie-logs/caddy).
+
+filebeat.inputs:
+  - type: filestream
+    id: artex-ie-defense
+    enabled: true
+    paths:
+      - /var/log/caddy/*.ndjson
+    parsers:
+      - ndjson:
+          target: "caddy"
+          overwrite_keys: true
+          add_error_key: true
+
+processors:
+  - add_fields:
+      target: artex
+      fields:
+        profile: ingress-egress
+        component: ingress
+        role: defense
+  - copy_fields:
+      fields:
+        - from: caddy.status
+          to: http.response.status_code
+        - from: caddy.request.method
+          to: http.request.method
+        - from: caddy.request.uri
+          to: url.path
+        - from: caddy.request.remote_ip
+          to: source.ip
+      fail_on_error: false
+      ignore_missing: true
+
+setup.ilm.enabled: false
+setup.template.enabled: true
+setup.template.name: "artex-ie-defense"
+setup.template.pattern: "artex-ie-defense-*"
+setup.template.settings:
+  index.number_of_shards: 1
+
+output.elasticsearch:
+  hosts: ["http://elasticsearch:9200"]
+  username: "${FILEBEAT_ES_USERNAME:elastic}"
+  password: "${FILEBEAT_ES_PASSWORD}"
+  index: "artex-ie-defense-%{+yyyy.MM.dd}"
+
+logging.level: info
+logging.to_files: false

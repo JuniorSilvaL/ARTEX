@@ -3,7 +3,7 @@
 Ambiente de **defesa/SOC** para a infra ARTEX (IE / lab-proxy) e **detecção do alvo** [`../../lab-next-sqlite/`](../../lab-next-sqlite/).  
 Observe didático do lab continua em Kibana `:5601` — **este** SOC é `:5602`.
 
-Planos: [`../../docs/planos/2026-12-16-defesa-trafego-vps-elastic.md`](../../docs/planos/2026-12-16-defesa-trafego-vps-elastic.md) · lab-next defesa [`../../docs/planos/2026-12-17-lab-next-defesa-via-siem.md`](../../docs/planos/2026-12-17-lab-next-defesa-via-siem.md)  
+Planos: [`../../docs/planos/2026-12-16-defesa-trafego-vps-elastic.md`](../../docs/planos/2026-12-16-defesa-trafego-vps-elastic.md) · lab-next defesa [`../../docs/planos/2026-12-17-lab-next-defesa-via-siem.md`](../../docs/planos/2026-12-17-lab-next-defesa-via-siem.md) · ARTEX IE defesa [`../../docs/planos/2026-12-17-artex-ie-defesa-via-siem.md`](../../docs/planos/2026-12-17-artex-ie-defesa-via-siem.md)  
 Matriz: [`../../docs/analises/2026-12-16-defesa-matriz-trafego-elastic-security.md`](../../docs/analises/2026-12-16-defesa-matriz-trafego-elastic-security.md)
 
 ## Regra Agent
@@ -20,7 +20,9 @@ Matriz: [`../../docs/analises/2026-12-16-defesa-matriz-trafego-elastic-security.
 | Elasticsearch | `compose.yaml` | Storage + base Elastic Security |
 | Kibana | idem | UI SOC (alertas / Security) — **só** `127.0.0.1` |
 | Filebeat lab-next | `observe-lab-next/filebeat.yml` + serviço `filebeat-lab-next` | NDJSON do alvo → índice `lab-next-defense-*` |
-| Detecção | `detection/lab-next-login-fail.md` | Stub regra 401 / `login_fail` (usuário cria no Security) |
+| Filebeat ARTEX IE | `observe-artex-ie/filebeat.yml` + serviço `filebeat-artex-ie` | Access log JSON Caddy (`../data/ie-logs/caddy`) → índice `artex-ie-defense-*` |
+| Detecção lab-next | `detection/lab-next-login-fail.md` | Regra 401 / `login_fail` (**PASS** na VM) |
+| Detecção ARTEX IE | `detection/artex-ie-ingress.md` | Stub regra 401 ingress `:28787` (usuário cria no Security) |
 | Elastic Agent | `elastic-agent/elastic-agent.example.yml` | Stub coleta host/Caddy/Docker — enroll = usuário |
 | Bootstrap Kibana | `siem-bootstrap-kibana.sh` | Alinha senha `kibana_system` no ES + reinicia Kibana (**usuário**) |
 | Secrets | `.env.example` | Copiar para `.env` (**usuário**); não commitar `.env` |

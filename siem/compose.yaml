@@ -110,6 +110,34 @@ services:
       cyber-lab.role: artex-siem-filebeat-lab-next
       cyber-lab.scope: defesa-lab-next
 
+  # Defesa do ARTEX IE (ingress Caddy): lê NDJSON no host (bind compartilhado).
+  # Path: ../data/ie-logs/caddy (relativo a este compose).
+  filebeat-artex-ie:
+    image: docker.elastic.co/beats/filebeat:8.15.3
+    user: root
+    command: ["filebeat", "-e", "-strict.perms=false"]
+    environment:
+      FILEBEAT_ES_USERNAME: ${FILEBEAT_ES_USERNAME:-elastic}
+      FILEBEAT_ES_PASSWORD: ${ELASTIC_PASSWORD:?defina ELASTIC_PASSWORD no .env}
+    networks:
+      - siem-internal
+    volumes:
+      - ./observe-artex-ie/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - ../data/ie-logs/caddy:/var/log/caddy:ro
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    labels:
+      cyber-lab.role: artex-siem-filebeat-artex-ie
+      cyber-lab.scope: defesa-artex-ie
+
 networks:
   siem-internal:
     internal: true
@@ -117,7 +145,7 @@ networks:
     labels:
       cyber-lab.isolation: siem-no-external-egress
   # Bridge normal — SÓ nos serviços com publish no host (kibana / elasticsearch).
-  # NÃO anexar filebeat-lab-next (fica só em siem-internal).
+  # NÃO anexar filebeat-lab-next nem filebeat-artex-ie (ficam só em siem-internal).
   siem-publish:
     driver: bridge
     labels:
