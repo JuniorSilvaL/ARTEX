@@ -48,6 +48,15 @@ cmd="${1:-status}"
 
 log() { echo "[egress-guard] $*"; }
 
+# nft exige string entre aspas na própria sintaxe. Aspas do shell somem
+# antes do parse; sem isto, o ':' de "artex-eg: " vira unexpected colon.
+nft_quote() {
+  local s="$1"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  printf '"%s"' "$s"
+}
+
 need_nft() {
   if ! command -v nft >/dev/null 2>&1; then
     log "FAIL — nft não encontrado (instale nftables)."
@@ -136,13 +145,13 @@ apply_monitor() {
   flush_ours
 
   nft add rule ip filter DOCKER-USER \
-    limit rate 20/second counter log prefix "$LOG_PREFIX" \
-    comment "$COMMENT"
+    limit rate 20/second counter log prefix "$(nft_quote "$LOG_PREFIX")" \
+    comment "$(nft_quote "$COMMENT")"
 
   nft add rule ip filter DOCKER-USER \
     ip daddr 169.254.169.254 \
-    counter log prefix "${LOG_PREFIX}imds " \
-    comment "$COMMENT"
+    counter log prefix "$(nft_quote "${LOG_PREFIX}imds ")" \
+    comment "$(nft_quote "$COMMENT")"
 
   print_allowlist
 

@@ -24,7 +24,7 @@ Base FW0–FW7: [`../../docs/planos/2026-12-17-artex-firewall.md`](../../docs/pl
 
 | Modo | Comportamento |
 |------|----------------|
-| `monitor` | **Default.** Insere regras `nft` `counter log prefix "artex-eg: "` em `DOCKER-USER`, comment `artex-egress-guard`. **Não dropa.** |
+| `monitor` | **Default.** Insere regras `nft` `counter log prefix "artex-eg: "` em `DOCKER-USER`, comment `artex-egress-guard`. O script passa prefixo/comment **já entre aspas da sintaxe nft** (`nft_quote`). **Não dropa.** |
 | `enforce` | Stub. Não adiciona drop. Não usar neste passo. |
 | `off` | Remove somente regras com comment `artex-egress-guard`. |
 
@@ -71,4 +71,4 @@ docker compose \
 
 ## Estado
 
-Arquivos do monitor com LOG prontos. **Não** aplicados pelo Agent. Não passar a `enforce` neste passo.
+Arquivos do monitor com LOG prontos. Fix 2026-12-19: aspas nft no prefixo (`artex-eg:` quebrava o parse). Apply na VM = usuário. **Não** aplicados pelo Agent. Não passar a `enforce` neste passo.
