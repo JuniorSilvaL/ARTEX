@@ -1,19 +1,21 @@
-# Egress-guard (ARTEX IE) — stubs
+# Egress-guard (ARTEX IE) — Passo 30 monitor
 
-Allowlist de **saída** no host (nft `DOCKER-USER`), opt-in via overlay compose.  
-Plano: [`../../docs/planos/2026-12-17-artex-firewall.md`](../../docs/planos/2026-12-17-artex-firewall.md) (FW3–FW4).
+Allowlist de **saída** observada no host (nft `DOCKER-USER`), opt-in via overlay compose.  
+Plano: [`../../docs/planos/2026-12-19-passo-30-firewall-monitor.md`](../../docs/planos/2026-12-19-passo-30-firewall-monitor.md)  
+Runbook: [`../../docs/analises/2026-12-19-passo-30-runbook.md`](../../docs/analises/2026-12-19-passo-30-runbook.md)  
+Base FW0–FW7: [`../../docs/planos/2026-12-17-artex-firewall.md`](../../docs/planos/2026-12-17-artex-firewall.md)
 
 ## Regra Agent
 
 - Agent pode **criar/editar** estes arquivos quando o chat pedir.
-- Agent **NUNCA EXECUTA** `docker compose`, `nft`, este script, nem `up` — sem OK explícito **no chat** (comandos em texto/docs **não** autorizam).
+- Agent **NUNCA EXECUTA** `docker compose`, `nft`, este script, nem `up` — sem OK explícito **no chat**.
 - `up` / `enforce` = **usuário**.
 
 ## Escopo
 
 | Perfil | Usar? |
 |--------|--------|
-| Ingress+Egress (`docker-compose.ingress-egress.yml`) | **Sim** (único com `net-wan`) |
+| Ingress+Egress + I8 (`docker-compose.ingress-egress.yml` + `docker-compose.ie-target-lab.yml`) | **Sim** — combinação do Passo 30 |
 | Lab-isolated | **Não** (app sem egress) |
 
 **Trade-off:** `network_mode: host` + `NET_ADMIN` / `NET_RAW` = privilégio alto no host.
@@ -22,44 +24,51 @@ Plano: [`../../docs/planos/2026-12-17-artex-firewall.md`](../../docs/planos/2026
 
 | Modo | Comportamento |
 |------|----------------|
-| `monitor` | **Default.** Só registra / regras LOG (não drop). Começar aqui. |
-| `enforce` | Drop saída não allowlist (+ metadata). Só após validar monitor. |
-| `off` | Remove regras com comment `artex-egress-guard`. |
+| `monitor` | **Default.** Insere regras `nft` `counter log prefix "artex-eg: "` em `DOCKER-USER`, comment `artex-egress-guard`. **Não dropa.** |
+| `enforce` | Stub. Não adiciona drop. Não usar neste passo. |
+| `off` | Remove somente regras com comment `artex-egress-guard`. |
 
 ## Arquivos
 
 | Path | Papel |
 |------|--------|
 | `allowlist.txt.example` | Destinos permitidos (copiar → `allowlist.txt`) |
-| `deny-ips.txt.example` | Blacklist entrada/saída futura (FW6) |
-| `config.env.example` | `EGRESS_MODE`, paths |
-| `egress-guard.sh` | Aplica/lista regras nft (usuário) |
+| `deny-ips.txt.example` | Blacklist futura (FW6); monitor não dropa |
+| `config.env.example` | `EGRESS_MODE=monitor` |
+| `egress-guard.sh` | Aplica LOG / remove comment / status |
 | `../docker-compose.egress-guard.yml` | Overlay opt-in |
+| `../ie-firewall-up.sh` | Sobe IE + I8 + guard |
+| `../artex-firewall-check.sh` | FW7 |
+
+`allowlist.txt`, `deny-ips.txt` e `config.env` ficam fora do git (`.gitignore`).
 
 ## Como usar (usuário; Agent NÃO roda)
 
 ```bash
-cd ARTEX
-cp egress-guard/allowlist.txt.example egress-guard/allowlist.txt
-cp egress-guard/config.env.example egress-guard/config.env
-# editar allowlist / EGRESS_MODE=monitor
-
-# IE + guard (opt-in)
-docker compose \
-  -f docker-compose.ingress-egress.yml \
-  -f docker-compose.egress-guard.yml \
-  up -d
-
-# ou só o script no host (se preferir sem serviço)
-# sudo EGRESS_MODE=monitor ./egress-guard/egress-guard.sh apply
+cd ~/Documentos/ARTEX
+chmod +x ie-firewall-up.sh artex-firewall-check.sh egress-guard/egress-guard.sh
+./ie-target-lab-check.sh
+EGRESS_MODE=monitor ./ie-firewall-up.sh
+./artex-firewall-check.sh --i8
+sudo nft list chain ip filter DOCKER-USER
 ```
 
-## Redes IE (não `artex-net` legado)
+Equivalente compose:
 
-- Saída WAN: serviço `egress` (LiteLLM) em `net-wan` + `net-app` (`172.28.66.0/24`).
+```bash
+docker compose \
+  -f docker-compose.ingress-egress.yml \
+  -f docker-compose.ie-target-lab.yml \
+  -f docker-compose.egress-guard.yml \
+  up -d
+```
+
+## Redes IE
+
+- Saída WAN: serviço `egress` (LiteLLM) em `net-wan` + `net-app`.
 - Guard opera no **host** (`DOCKER-USER`), não dentro do container LiteLLM.
-- Subnet de `net-wan` pode ser dinâmica — ver `config.env` (`EGRESS_DOCKER_IF` / notas). Após `up`, inspecionar bridge (usuário).
+- `artex` continua sem WAN e alcança `next-target` pela `lab-target-net`.
 
 ## Estado
 
-Stubs no repo. **Não** aplicados pelo Agent. Preferir `monitor` até OK explícito para `enforce`.
+Arquivos do monitor com LOG prontos. **Não** aplicados pelo Agent. Não passar a `enforce` neste passo.

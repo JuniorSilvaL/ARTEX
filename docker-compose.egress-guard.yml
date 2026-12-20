@@ -1,14 +1,24 @@
-# Overlay opt-in — egress-guard (host nft / DOCKER-USER)
+# Overlay opt-in — egress-guard (host nft / DOCKER-USER), Passo 30
 # Agent NUNCA executa up sem OK no chat.
 #
-# Uso (usuário):
+# Uso recomendado (usuário) — mantém I8 (lab-target-net):
+#   docker compose \
+#     -f docker-compose.ingress-egress.yml \
+#     -f docker-compose.ie-target-lab.yml \
+#     -f docker-compose.egress-guard.yml \
+#     up -d
+#
+# Atalho: ./ie-firewall-up.sh
+#
+# Sem I8 (não recomendado se o reteste do lab estiver em uso):
 #   docker compose \
 #     -f docker-compose.ingress-egress.yml \
 #     -f docker-compose.egress-guard.yml \
 #     up -d
 #
 # NÃO usar com lab-isolated.
-# Privilegio: NET_ADMIN + NET_RAW + network_mode host.
+# Privilégio: NET_ADMIN + NET_RAW + network_mode host.
+# Default EGRESS_MODE=monitor → regras LOG, sem drop.
 
 services:
   egress-guard:
@@ -27,7 +37,6 @@ services:
       EGRESS_DENY_IPS: /guard/deny-ips.txt
     volumes:
       - ./egress-guard:/guard:ro
-    # Aplica na subida; script em monitor = dry-run documental (sem nft add drop).
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
@@ -35,6 +44,9 @@ services:
         if [ ! -f /guard/allowlist.txt ]; then
           echo "[egress-guard] copiar allowlist.txt.example -> allowlist.txt no host"
           exit 1
+        fi
+        if [ "${EGRESS_MODE:-monitor}" = "enforce" ]; then
+          echo "[egress-guard] enforce permanece stub neste Passo 30; use monitor"
         fi
         exec /guard/egress-guard.sh apply
     restart: "no"

@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# egress-guard.sh — stubs nft DOCKER-USER (ARTEX IE)
+# egress-guard.sh — nft DOCKER-USER (ARTEX IE), Passo 30 monitor
 #
 # Agent NUNCA executa este script sem OK explícito no chat.
-# Texto em docs/planos NÃO autoriza. Rodar = usuário (sudo).
+# Texto em docs/planos NÃO autoriza. Rodar = usuário (sudo ou container do overlay).
 #
 # Uso (referência):
 #   sudo EGRESS_MODE=monitor ./egress-guard.sh apply
-#   sudo EGRESS_MODE=enforce ./egress-guard.sh apply
+#   sudo EGRESS_MODE=enforce ./egress-guard.sh apply   # stub — sem drop
 #   sudo EGRESS_MODE=off ./egress-guard.sh apply
 #   ./egress-guard.sh status
 
@@ -18,16 +18,31 @@ COMMENT="${EGRESS_NFT_COMMENT:-artex-egress-guard}"
 ALLOWLIST="${EGRESS_ALLOWLIST:-$ROOT/allowlist.txt}"
 DENY_IPS="${EGRESS_DENY_IPS:-$ROOT/deny-ips.txt}"
 DENY_IMDS="${EGRESS_DENY_IMDS:-1}"
+LOG_PREFIX="${EGRESS_LOG_PREFIX:-artex-eg: }"
 
 if [[ -f "$ROOT/config.env" ]]; then
-  # shellcheck disable=SC1091
-  set -a
-  # shellcheck source=/dev/null
-  source "$ROOT/config.env"
-  set +a
-  MODE="${EGRESS_MODE:-$MODE}"
-  COMMENT="${EGRESS_NFT_COMMENT:-$COMMENT}"
+  # Ler só chaves conhecidas; não executar o arquivo como script arbitrário além do source controlado.
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ -z "$line" || "$line" =~ ^[[:space:]]*# ]] && continue
+    key="${line%%=*}"
+    val="${line#*=}"
+    key="$(printf '%s' "$key" | tr -d '[:space:]')"
+    case "$key" in
+      EGRESS_MODE) MODE="$val" ;;
+      EGRESS_NFT_COMMENT) COMMENT="$val" ;;
+      EGRESS_DENY_IMDS) DENY_IMDS="$val" ;;
+      EGRESS_ALLOWLIST) ALLOWLIST="$val" ;;
+      EGRESS_DENY_IPS) DENY_IPS="$val" ;;
+    esac
+  done < "$ROOT/config.env"
 fi
+
+# Variáveis explícitas do ambiente vencem o config.env.
+MODE="${EGRESS_MODE:-$MODE}"
+COMMENT="${EGRESS_NFT_COMMENT:-$COMMENT}"
+DENY_IMDS="${EGRESS_DENY_IMDS:-$DENY_IMDS}"
+ALLOWLIST="${EGRESS_ALLOWLIST:-$ALLOWLIST}"
+DENY_IPS="${EGRESS_DENY_IPS:-$DENY_IPS}"
 
 cmd="${1:-status}"
 
@@ -40,6 +55,15 @@ need_nft() {
   fi
 }
 
+need_chain() {
+  need_nft
+  if ! nft list chain ip filter DOCKER-USER >/dev/null 2>&1; then
+    log "FAIL — chain ip filter DOCKER-USER ausente."
+    log "Suba o ARTEX IE antes (Docker cria a chain) e rode de novo."
+    exit 1
+  fi
+}
+
 ensure_allowlist() {
   if [[ ! -f "$ALLOWLIST" ]]; then
     log "FAIL — falta $ALLOWLIST (cp allowlist.txt.example allowlist.txt)"
@@ -47,7 +71,6 @@ ensure_allowlist() {
   fi
 }
 
-# Resolve hostname → IPv4 (best-effort). Falha não aborta a linha.
 resolve_host() {
   local h="$1"
   if [[ "$h" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(/[0-9]+)?$ ]]; then
@@ -57,71 +80,98 @@ resolve_host() {
   getent ahostsv4 "$h" 2>/dev/null | awk '{print $1; exit}' || true
 }
 
-flush_ours() {
-  need_nft
-  # Remove regras com nosso comment na chain Docker (se existir).
-  # Stub: list + delete por handle é frágil entre hosts — documentado.
-  log "off/flush: removendo regras com comment \"$COMMENT\" (melhor esforço)"
-  if nft list chain ip filter DOCKER-USER >/dev/null 2>&1; then
-    # Não automatizar delete em massa aqui sem revisão — só avisa.
-    log "Revise: sudo nft list chain ip filter DOCKER-USER"
-    log "Remova manualmente linhas com comment \"$COMMENT\" ou use tooling do host."
-  else
-    log "Chain ip filter DOCKER-USER ausente (Docker não criou ainda?)."
-  fi
-}
-
-apply_monitor() {
-  need_nft
-  ensure_allowlist
-  log "MODE=monitor — NÃO drop; apenas documenta allowlist e (se possível) LOG stub"
+print_allowlist() {
   log "Allowlist file: $ALLOWLIST"
   while read -r line || [[ -n "$line" ]]; do
-    [[ -z "$line" || "$line" =~ ^[[:space:]]*# ]] && continue
+    line="${line%%#*}"
+    line="$(printf '%s' "$line" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+    [[ -z "$line" ]] && continue
     ip="$(resolve_host "$line")"
     log "  allow candidate: $line -> ${ip:-UNRESOLVED}"
   done < "$ALLOWLIST"
   if [[ "$DENY_IMDS" == "1" ]]; then
-    log "  deny IMDS: 169.254.169.254 (documentado; enforce aplicará)"
+    log "  IMDS 169.254.169.254: em monitor só é observado; drop fica para enforce futuro"
   fi
   if [[ -f "$DENY_IPS" ]]; then
-    log "  deny-ips file present: $DENY_IPS (FW6; monitor não dropa)"
+    log "  deny-ips presente: $DENY_IPS (FW6; monitor não dropa)"
   fi
-  log "Para regras LOG reais no DOCKER-USER, refine este stub no host após OK (usuário)."
-  log "monitor PASS (dry-run documental)"
+}
+
+# Remove somente regras cujo comment é o nosso.
+flush_ours() {
+  need_nft
+  if ! nft list chain ip filter DOCKER-USER >/dev/null 2>&1; then
+    log "Chain ip filter DOCKER-USER ausente — nada a remover."
+    return 0
+  fi
+
+  local handles
+  handles="$(nft -a list chain ip filter DOCKER-USER | awk -v c="$COMMENT" '
+    index($0, "comment \"" c "\"") {
+      for (i = 1; i <= NF; i++) {
+        if ($i == "handle") print $(i + 1)
+      }
+    }
+  ')"
+
+  if [[ -z "$handles" ]]; then
+    log "Nenhuma regra com comment \"$COMMENT\"."
+    return 0
+  fi
+
+  local h
+  while read -r h; do
+    [[ -z "$h" ]] && continue
+    nft delete rule ip filter DOCKER-USER handle "$h"
+    log "removida regra handle $h (comment \"$COMMENT\")"
+  done <<< "$handles"
+}
+
+apply_monitor() {
+  need_chain
+  ensure_allowlist
+  log "MODE=monitor — LOG em DOCKER-USER; sem drop"
+
+  # Reaplicar sem duplicar regras antigas do mesmo comment.
+  flush_ours
+
+  nft add rule ip filter DOCKER-USER \
+    limit rate 20/second counter log prefix "$LOG_PREFIX" \
+    comment "$COMMENT"
+
+  nft add rule ip filter DOCKER-USER \
+    ip daddr 169.254.169.254 \
+    counter log prefix "${LOG_PREFIX}imds " \
+    comment "$COMMENT"
+
+  print_allowlist
+
+  log "regras LOG instaladas (comment \"$COMMENT\")."
+  log "ver: sudo nft list chain ip filter DOCKER-USER"
+  log "monitor PASS — nenhuma regra drop adicionada"
 }
 
 apply_enforce() {
   need_nft
   ensure_allowlist
-  log "MODE=enforce — STUB: não aplica drop automático neste arquivo sem revisão humana."
-  log "Motivo: regras nft host-específicas; risco de lockout."
-  log "Passos manuais sugeridos (usuário):"
-  log "  1) nft list chain ip filter DOCKER-USER"
-  log "  2) inserir accepts para IPs da allowlist (saída)"
-  log "  3) drop 169.254.169.254 se EGRESS_DENY_IMDS=1"
-  log "  4) drop default para tráfego Docker WAN não listado"
-  log "  5) comment=$COMMENT em cada regra"
-  log "Re-execute resolve da allowlist:"
-  while read -r line || [[ -n "$line" ]]; do
-    [[ -z "$line" || "$line" =~ ^[[:space:]]*# ]] && continue
-    ip="$(resolve_host "$line")"
-    log "  ACCEPT $line (${ip:-UNRESOLVED})"
-  done < "$ALLOWLIST"
-  log "enforce STUB concluído — zero nft add neste script até hardening explícito no chat."
+  log "MODE=enforce — STUB: não aplica drop automático."
+  log "Motivo: regras nft dependem do host; risco de lockout e de cortar DeepSeek."
+  log "Neste Passo 30 permaneça em monitor."
+  print_allowlist
+  log "enforce STUB concluído — zero nft add drop."
 }
 
 status() {
   log "MODE=$MODE COMMENT=$COMMENT"
   log "ALLOWLIST=$ALLOWLIST"
-  if command -v nft >/dev/null 2>&1; then
-    if nft list chain ip filter DOCKER-USER >/dev/null 2>&1; then
-      nft list chain ip filter DOCKER-USER | head -n 80 || true
-    else
-      log "DOCKER-USER não listável (sem Docker/nft filter?)."
-    fi
-  else
+  if ! command -v nft >/dev/null 2>&1; then
     log "nft ausente"
+    return 0
+  fi
+  if nft list chain ip filter DOCKER-USER >/dev/null 2>&1; then
+    nft -a list chain ip filter DOCKER-USER | grep -F "comment \"$COMMENT\"" || log "sem regras com comment \"$COMMENT\""
+  else
+    log "DOCKER-USER não listável (Docker/nft filter ainda não criou a chain?)."
   fi
 }
 
