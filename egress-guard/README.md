@@ -71,4 +71,4 @@ docker compose \
 
 ## Estado
 
-Arquivos do monitor com LOG prontos. Fix 2026-12-19: aspas nft no prefixo (`artex-eg:` quebrava o parse). Apply na VM = usuário. **Não** aplicados pelo Agent. Não passar a `enforce` neste passo.
+**PASS na VM (2026-12-19):** monitor LOG em `DOCKER-USER` após `nft_quote`. Evidência: [`../../docs/analises/2026-12-19-passo-30-monitor-pass.md`](../../docs/analises/2026-12-19-passo-30-monitor-pass.md). Agent **não** aplicou. Não passar a `enforce` neste passo.

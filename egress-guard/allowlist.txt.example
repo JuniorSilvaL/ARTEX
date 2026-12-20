@@ -4,6 +4,8 @@
 #
 # LiteLLM / DeepSeek (ajustar se a API mudar)
 api.deepseek.com
+# Passo 32 — Brave Search API via search-egress
+api.search.brave.com
 # Exemplos opcionais DNS públicos só se o egress precisar resolver fora do Docker DNS:
 # 1.1.1.1
 # 8.8.8.8

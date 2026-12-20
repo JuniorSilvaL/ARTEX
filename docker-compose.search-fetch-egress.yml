@@ -1,0 +1,77 @@
+# Overlay opt-in — Passo 32: search-egress (Brave) + fetch-egress
+# Agent NUNCA executa up sem OK explícito no chat.
+# Plano: docs/planos/2026-12-20-passo-32-search-fetch-egress-bash-proxy.md
+#
+# Uso (usuário), junto com IE + I8 + guard em monitor:
+#   docker compose \
+#     -f docker-compose.ingress-egress.yml \
+#     -f docker-compose.ie-target-lab.yml \
+#     -f docker-compose.egress-guard.yml \
+#     -f docker-compose.search-fetch-egress.yml \
+#     up -d
+#
+# Atalho: ./ie-search-fetch-up.sh
+#
+# search-egress e fetch-egress ficam em net-app + net-wan.
+# artex NÃO entra em net-wan nem em net-publish.
+# Nenhum dos proxies publica porta no host.
+# Bash, WebFetch e Playwright MCP usam global_proxy=http://fetch-egress:3128.
+# O código Go não é alterado neste passo.
+#
+# Imagem: ubuntu/squid, tag fixa. O digest ainda não foi inspecionado;
+# o usuário pode informar SQUID_IMAGE=ubuntu/squid:<tag>@sha256:<digest>.
+
+services:
+  search-egress:
+    image: ${SQUID_IMAGE:-ubuntu/squid:6.6-24.04_beta}
+    container_name: artex-search-egress
+    volumes:
+      - ./search-egress/squid.conf:/etc/squid/squid.conf:ro
+      - ./data/ie-logs/search-egress:/var/log/squid
+    networks:
+      - net-app
+      - net-wan
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    labels:
+      artex.role: search-egress
+      artex.isolation: proxy-brave-only
+
+  fetch-egress:
+    image: ${SQUID_IMAGE:-ubuntu/squid:6.6-24.04_beta}
+    container_name: artex-fetch-egress
+    volumes:
+      - ./fetch-egress/squid.conf:/etc/squid/squid.conf:ro
+      - ./data/ie-logs/fetch-egress:/var/log/squid
+    networks:
+      - net-app
+      - net-wan
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - SETUID
+      - SETGID
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    labels:
+      artex.role: fetch-egress
+      artex.isolation: proxy-public-web
+
+  artex:
+    environment:
+      # Destinos internos seguem direto, sem passar pelo fetch-egress.
+      NO_PROXY: "localhost,127.0.0.1,next-target,egress,postgres,search-egress,fetch-egress,172.28.66.0/24,172.28.67.0/24"
+      no_proxy: "localhost,127.0.0.1,next-target,egress,postgres,search-egress,fetch-egress,172.28.66.0/24,172.28.67.0/24"
