@@ -40,7 +40,24 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        apk add --no-cache bash nftables bind-tools >/dev/null
+        echo "[egress-guard] conteúdo de /guard:"
+        ls -la /guard || true
+        if [ ! -f /guard/egress-guard.sh ]; then
+          echo "[egress-guard] FAIL — /guard/egress-guard.sh ausente na montagem ./egress-guard"
+          exit 1
+        fi
+        if ! apk add --no-cache bash nftables bind-tools; then
+          echo "[egress-guard] FAIL — apk não instalou bash, nftables e bind-tools"
+          exit 1
+        fi
+        if ! command -v bash >/dev/null 2>&1; then
+          echo "[egress-guard] FAIL — bash ausente depois do apk"
+          exit 1
+        fi
+        if ! command -v nft >/dev/null 2>&1; then
+          echo "[egress-guard] FAIL — nft ausente depois do apk"
+          exit 1
+        fi
         if [ ! -f /guard/allowlist.txt ]; then
           echo "[egress-guard] copiar allowlist.txt.example -> allowlist.txt no host"
           exit 1
@@ -48,7 +65,8 @@ services:
         if [ "${EGRESS_MODE:-monitor}" = "enforce" ]; then
           echo "[egress-guard] enforce permanece stub neste Passo 30; use monitor"
         fi
-        exec /guard/egress-guard.sh apply
+        # Chamar pelo bash evita depender do bit executável e do shebang.
+        exec bash /guard/egress-guard.sh apply
     restart: "no"
     labels:
       artex.role: egress-guard
