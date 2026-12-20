@@ -55,9 +55,9 @@ fi
 if [[ ! -f "$ROOT/egress-guard/allowlist.txt" ]]; then
   cp "$ROOT/egress-guard/allowlist.txt.example" "$ROOT/egress-guard/allowlist.txt"
   echo "[ie-search-fetch-up] criado egress-guard/allowlist.txt a partir do example"
-elif ! grep -Eq '^[[:space:]]*api\.search\.brave\.com[[:space:]]*$' "$ROOT/egress-guard/allowlist.txt"; then
-  printf '\n# Passo 32 — Brave Search API via search-egress\napi.search.brave.com\n' >> "$ROOT/egress-guard/allowlist.txt"
-  echo "[ie-search-fetch-up] acrescentado api.search.brave.com em egress-guard/allowlist.txt"
+elif ! grep -Eq '^[[:space:]]*html\.duckduckgo\.com[[:space:]]*$' "$ROOT/egress-guard/allowlist.txt"; then
+  printf '\n# Passo 32 — DuckDuckGo (ddgs) via search-egress\nhtml.duckduckgo.com\nduckduckgo.com\n' >> "$ROOT/egress-guard/allowlist.txt"
+  echo "[ie-search-fetch-up] acrescentado html.duckduckgo.com e duckduckgo.com em egress-guard/allowlist.txt"
 fi
 
 if [[ ! -f "$ROOT/egress-guard/config.env" ]]; then

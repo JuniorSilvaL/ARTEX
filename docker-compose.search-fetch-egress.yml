@@ -1,4 +1,4 @@
-# Overlay opt-in — Passo 32: search-egress (Brave) + fetch-egress
+# Overlay opt-in — Passo 32: search-egress (DuckDuckGo) + fetch-egress
 # Agent NUNCA executa up sem OK explícito no chat.
 # Plano: docs/planos/2026-12-20-passo-32-search-fetch-egress-bash-proxy.md
 #
@@ -44,7 +44,7 @@ services:
     pids_limit: 128
     labels:
       artex.role: search-egress
-      artex.isolation: proxy-brave-only
+      artex.isolation: proxy-duckduckgo-only
 
   fetch-egress:
     image: ${SQUID_IMAGE:-ubuntu/squid:6.6-24.04_beta}

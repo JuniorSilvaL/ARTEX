@@ -9,7 +9,7 @@
 #   - artex sem net-wan e sem net-publish
 #   - conexão direta do artex para a internet falha
 #   - fetch-egress alcança https://example.com
-#   - search-egress permite api.search.brave.com e nega example.com
+#   - search-egress permite html.duckduckgo.com e nega example.com
 #   - fetch-egress nega o metadata 169.254.169.254
 #   - NO_PROXY do artex inclui next-target
 #   - pastas de log dos proxies
@@ -113,11 +113,11 @@ if [[ -n "$ARTEX_ID" ]]; then
     fail "fetch-egress não alcançou https://example.com (http_code=${FETCH:-000})"
   fi
 
-  BRAVE="$("${COMPOSE[@]}" exec -T artex sh -c 'curl --proxy http://search-egress:3128 -sS -o /dev/null -m 20 -w "%{http_code}" https://api.search.brave.com/ 2>/dev/null || true' || true)"
-  if [[ -n "$BRAVE" && "$BRAVE" != "000" && "$BRAVE" != "403" ]]; then
-    ok "search-egress chegou a api.search.brave.com (http_code=$BRAVE; resposta da API sem chave pode ser erro de autenticação)"
+  DDG="$("${COMPOSE[@]}" exec -T artex sh -c 'curl --proxy http://search-egress:3128 -sS -o /dev/null -m 20 -w "%{http_code}" https://html.duckduckgo.com/html/ 2>/dev/null || true' || true)"
+  if [[ -n "$DDG" && "$DDG" != "000" && "$DDG" != "403" ]]; then
+    ok "search-egress chegou a html.duckduckgo.com (http_code=$DDG)"
   else
-    fail "search-egress não chegou a api.search.brave.com (http_code=${BRAVE:-000})"
+    fail "search-egress não chegou a html.duckduckgo.com (http_code=${DDG:-000})"
   fi
 
   SEARCH_DENY="$("${COMPOSE[@]}" exec -T artex sh -c 'curl --proxy http://search-egress:3128 -sS -o /dev/null -m 15 -w "%{http_code}" https://example.com/ 2>/dev/null || true' || true)"
